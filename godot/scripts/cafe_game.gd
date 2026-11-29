@@ -94,7 +94,27 @@ func _ready() -> void:
     _build_hud()
     for i in range(3):
         _spawn_customer()
+    _activate_cafe_camera()
     _refresh_hud()
+
+func _activate_cafe_camera() -> void:
+    if not is_instance_valid(_camera):
+        push_error("Sunny Sip Bar: Camera3D oluşturulamadı.")
+        return
+    if not _camera.is_inside_tree():
+        return
+    _camera.make_current()
+    print("SUNNY_SIP_3D_CAMERA_CURRENT=",_camera.is_current(),
+        " CAMERA_POSITION=",_camera.global_position,
+        " WORLD_MESHES=",_count_world_meshes(self)) 
+
+func _count_world_meshes(node: Node) -> int:
+    var count:=0
+    for child in node.get_children():
+        if child is MeshInstance3D:
+            count+=1
+        count+=_count_world_meshes(child)
+    return count
 
 func _process(delta: float) -> void:
     _scene_time += delta
@@ -144,14 +164,17 @@ func _build_environment() -> void:
     _camera=Camera3D.new()
     _camera.name="IsometricCafeCamera"
     _camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-    _camera.size=16.0
+    _camera.size=20.5
     _camera.position=Vector3(0,15.0,20.5)
     _camera.look_at(Vector3(0,1.15,-1.15),Vector3.UP)
-    _camera.current=true
     _camera.near=0.05
-    _camera.far=120.0
+    _camera.far=160.0
     _camera.keep_aspect=Camera3D.KEEP_HEIGHT
+    _camera.cull_mask=0xFFFFF
     add_child(_camera)
+    # Kamerayı sahne ağacına girdikten sonra etkinleştir.
+    _camera.make_current()
+    call_deferred("_activate_cafe_camera")
 
     var ocean:=PlaneMesh.new()
     ocean.size=Vector2(28,12)
