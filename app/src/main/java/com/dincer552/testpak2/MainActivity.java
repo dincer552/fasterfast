@@ -10,19 +10,46 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.Random;
 import java.util.Locale;
 
 public final class MainActivity extends Activity {
+    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(255, 226, 190));
         getWindow().setNavigationBarColor(Color.rgb(255, 239, 218));
         getWindow().getDecorView().setSystemUiVisibility(0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        setContentView(new SunnySipGame());
+        DiagnosticsLog.install(this);
+        DiagnosticsLog.record(this, "APP_START", "Sunny Sip Bar başlatıldı.", null);
+        FrameLayout root = new FrameLayout(this);
+        root.addView(new SunnySipGame(), new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        Button sendLogs = new Button(this);
+        sendLogs.setText("LOG GÖNDER");
+        sendLogs.setTextSize(9f);
+        FrameLayout.LayoutParams logParams = new FrameLayout.LayoutParams(
+                dp(104), dp(38), Gravity.TOP | Gravity.END);
+        logParams.topMargin = dp(84);
+        logParams.rightMargin = dp(18);
+        sendLogs.setOnClickListener(view -> {
+            DiagnosticsLog.record(this, "VM_LOG_SEND_START", "Kullanıcı log gönderme butonuna bastı.", null);
+            Toast.makeText(this, "Loglar VM'ye gönderiliyor…", Toast.LENGTH_SHORT).show();
+            VmLogSender.send(this, DiagnosticsLog.exportJson(this), (message, success) -> {
+                DiagnosticsLog.record(this, success ? "VM_LOG_SEND_SUCCESS" : "VM_LOG_SEND_ERROR", message, null);
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+            });
+        });
+        root.addView(sendLogs, logParams);
+        setContentView(root);
     }
 
     final class SunnySipGame extends View {
@@ -805,6 +832,7 @@ public final class MainActivity extends Activity {
         }
 
         private void showMessage(String value) {
+            DiagnosticsLog.record(MainActivity.this, "GAME_MESSAGE", value, null);
             message = value;
             messageUntil = System.currentTimeMillis() + 2100L;
         }
@@ -829,6 +857,7 @@ public final class MainActivity extends Activity {
         }
 
         private void tap(float x, float y) {
+            DiagnosticsLog.record(MainActivity.this, "GAME_TAP", "x=" + Math.round(x) + "; y=" + Math.round(y), null);
             if(barClosed){showMessage("Kafe kapalı! Puan 2.00 altına düştü.");return;}
             if(y>=317&&y<=391){int card=(int)((x-23)/116f);if(card>=0&&card<3&&x>=23+card*116){int found=-1,count=0;
                 for(int i=0;i<customers.size();i++)if(customerCanOrder(customers.get(i))){if(count==card){found=i;break;}count++;}
