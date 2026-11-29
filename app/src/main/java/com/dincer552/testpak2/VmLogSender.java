@@ -38,8 +38,11 @@ public final class VmLogSender {
                 java.io.InputStream input = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
                 String response = "";
                 if (input != null) {
-                    try (java.util.Scanner scanner = new java.util.Scanner(input, "UTF-8").useDelimiter("\\\\A")) {
-                        if (scanner.hasNext()) response = scanner.next();
+                    try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(input, java.nio.charset.StandardCharsets.UTF_8))) {
+                        StringBuilder responseBuilder = new StringBuilder();
+                        String line;
+                        while ((line = reader.readLine()) != null) responseBuilder.append(line);
+                        response = responseBuilder.toString();
                     }
                 }
                 if (status < 200 || status >= 300) throw new IllegalStateException("VM HTTP " + status + ": " + response);
