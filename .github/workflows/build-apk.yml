@@ -100,7 +100,7 @@ jobs:
           sed -i "s/^version\/name=.*/version\/name=\"$APP_VERSION_NAME\"/" godot/export_presets.cfg
           "$GODOT_BIN" --headless --editor --path godot --quit
 
-          # Start the actual game scene and assert its 3D camera and meshes exist.
+          # Start the actual strategy scene and assert its playable grid and army are initialized.
           RUNTIME_LOG="$RUNNER_TEMP/godot-runtime-smoke.log"
           set +e
           "$GODOT_BIN" --headless --path godot --quit-after 4 > "$RUNTIME_LOG" 2>&1
@@ -108,8 +108,9 @@ jobs:
           set -e
           cat "$RUNTIME_LOG"
           test "$RUNTIME_STATUS" -eq 0
-          grep -q 'SUNNY_SIP_3D_CAMERA_CURRENT=true' "$RUNTIME_LOG"
-          grep -Eq 'WORLD_MESHES=[1-9][0-9]*' "$RUNTIME_LOG"
+          grep -q 'ANCIENT_EMPIRES_SCENE_READY=true' "$RUNTIME_LOG"
+          grep -q 'GRID_TILES=100' "$RUNTIME_LOG"
+          grep -q 'PLAYER_UNITS=4' "$RUNTIME_LOG"
 
           GODOT_EXPORT_DIR="$RUNNER_TEMP/godot-export"
           mkdir -p "$GODOT_EXPORT_DIR"

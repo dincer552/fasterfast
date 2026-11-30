@@ -1,1128 +1,772 @@
-extends Node3D
+extends Node2D
 
-# Sunny Sip Bar — gerçek 3D sahil kafesi.
-# Karakterler, masalar, bardaklar ve kafe sahnesi hacimli 3D mesh'lerden üretilir.
+# Thorin Tactics — özgün, Ancient Empires Remake'den esinlenen sıra tabanlı taktik prototipi.
+# 2D grid, dokunmatik seçim, hareket, saldırı, kale/çiftlik ekonomisi ve düşman turu.
 
-const DRINKS := [
-    {"name":"Limonata","short":"LİMONATA","price":38,"color":"#F7D64A","recipe":[1,0,5],"cup":0},
-    {"name":"Çilek Fizz","short":"ÇİLEK FIZZ","price":52,"color":"#F36F91","recipe":[2,0,10,5],"cup":1},
-    {"name":"Buzlu Kahve","short":"BUZLU KAHVE","price":58,"color":"#9A684D","recipe":[3,4,0,12],"cup":2},
-    {"name":"Tropik Rüya","short":"TROPİK RÜYA","price":66,"color":"#FF9F45","recipe":[6,7,8,0,10],"cup":3},
-    {"name":"Mango Sunset","short":"MANGO SUNSET","price":72,"color":"#FFB13A","recipe":[9,6,0,5],"cup":4},
-    {"name":"Orman Meyvesi","short":"ORMAN MEYVESİ","price":75,"color":"#7665B4","recipe":[11,2,13,0],"cup":0},
-    {"name":"Karamel Latte","short":"KARAMEL LATTE","price":68,"color":"#B97D4A","recipe":[3,4,14,12,15],"cup":1},
-    {"name":"Şeftali Ice Tea","short":"ŞEFTALİ TEA","price":54,"color":"#F4AB85","recipe":[16,17,0,5],"cup":2},
-    {"name":"Yeşil Detox","short":"YEŞİL DETOX","price":62,"color":"#6BBE82","recipe":[18,1,5,0,13],"cup":3},
-    {"name":"Çikolata Shake","short":"ÇİKOLATA SHAKE","price":78,"color":"#663C37","recipe":[19,4,15,12,2,0],"cup":4},
-    {"name":"Ananas Mojito","short":"ANANAS MOJITO","price":70,"color":"#65CAA4","recipe":[7,13,5,0,10],"cup":0},
-    {"name":"Kırmızı Velvet","short":"KIRMIZI VELVET","price":95,"color":"#BA4664","recipe":[2,11,4,15,14,0],"cup":1}
-]
-
-const INGREDIENTS := [
-    {"name":"Buz","color":"#9DE0FF","buy":28},
-    {"name":"Limon","color":"#FFDD53","buy":34},
-    {"name":"Çilek","color":"#F15B84","buy":46},
-    {"name":"Kahve","color":"#704F3E","buy":52},
-    {"name":"Süt","color":"#FFF4DC","buy":38},
-    {"name":"Nane","color":"#43B378","buy":25},
-    {"name":"Portakal","color":"#FF9D37","buy":42},
-    {"name":"Ananas","color":"#F7BE5B","buy":49},
-    {"name":"Hindistan cevizi","color":"#ECEFE1","buy":55},
-    {"name":"Mango","color":"#FFAB42","buy":58},
-    {"name":"Soda","color":"#6FCBDC","buy":30},
-    {"name":"Yaban mersini","color":"#5C70BE","buy":62},
-    {"name":"Vanilya","color":"#E8BE8B","buy":44},
-    {"name":"Lime","color":"#6BBE82","buy":33},
-    {"name":"Karamel","color":"#B77741","buy":48},
-    {"name":"Krema","color":"#FFE7D5","buy":51},
-    {"name":"Şeftali","color":"#F4AE80","buy":40},
-    {"name":"Çay","color":"#A05B3D","buy":36},
-    {"name":"Salatalık","color":"#74BE6F","buy":29},
-    {"name":"Çikolata","color":"#5B3935","buy":57}
-]
-
-const TABLE_X := [-4.2,-1.4,1.4,4.2]
-const TABLE_Z := 0.35
-const CUSTOMER_NAMES := ["Mina","Aras","Lara","Deniz","Emir","Ela","Mert","Ada","Ege","Defne","Can","Nil"]
-const SHIRT_COLORS := ["#F47E72","#55AB91","#678FD8","#F3BE51","#A77AC8","#54A8C4","#E68F52"]
-const SKIN_COLORS := ["#E0A477","#BE7B53","#F5C497","#85553E","#D99A76"]
-const HAIR_COLORS := ["#493329","#704B38","#2F2928","#A26A3C","#342B3B"]
+const MAP_W := 10
+const MAP_H := 10
+const TILE := 62.0
+const MAP_ORIGIN := Vector2(50.0, 270.0)
+const TERRAIN := {
+    "plain": {"name":"Ova","move":1,"def":0,"color":Color("#8BBF65")},
+    "forest": {"name":"Orman","move":1,"def":2,"color":Color("#397B50")},
+    "hill": {"name":"Tepe","move":2,"def":1,"color":Color("#B7A66B")},
+    "mountain": {"name":"Dağ","move":99,"def":3,"color":Color("#858C91")},
+    "water": {"name":"Su","move":99,"def":0,"color":Color("#4E9BC5")},
+    "road": {"name":"Yol","move":1,"def":0,"color":Color("#C8AC7B")}
+}
+const UNIT := {
+    "king":{"name":"Kral","hp":10,"move":3,"range":1,"damage":4,"cost":0,"color":Color("#F5D35B"),"role":"Lider"},
+    "soldier":{"name":"Asker","hp":10,"move":3,"range":1,"damage":5,"cost":90,"color":Color("#5B91D0"),"role":"Yakın dövüş"},
+    "archer":{"name":"Okçu","hp":8,"move":3,"range":2,"damage":4,"cost":110,"color":Color("#79B66B"),"role":"Menzil 2"},
+    "lizard":{"name":"Kertenkele","hp":9,"move":4,"range":1,"damage":4,"cost":100,"color":Color("#55A99C"),"role":"Hızlı / suda"},
+    "wizard":{"name":"Büyücü","hp":7,"move":3,"range":2,"damage":5,"cost":150,"color":Color("#A17BD0"),"role":"İskelet çağırır"},
+    "wisp":{"name":"Işık Ruhu","hp":7,"move":4,"range":2,"damage":3,"cost":130,"color":Color("#D8F3F0"),"role":"Dostları güçlendirir"},
+    "spider":{"name":"Örümcek","hp":8,"move":3,"range":1,"damage":4,"cost":100,"color":Color("#67536E"),"role":"Zehirli saldırı"},
+    "golem":{"name":"Golem","hp":10,"move":2,"range":1,"damage":6,"cost":180,"color":Color("#B28A65"),"role":"Ağır zırh"},
+    "catapult":{"name":"Mancınık","hp":7,"move":2,"range":4,"damage":6,"cost":170,"color":Color("#C28A4D"),"role":"Menzil 4"},
+    "wyvern":{"name":"Wyvern","hp":9,"move":5,"range":1,"damage":5,"cost":190,"color":Color("#D66D62"),"role":"Uçar"}
+}
+const BUILDING_COLORS := {"castle":Color("#E8D6A7"),"farm":Color("#D6B36D")}
+const PLAYER := 0
+const ENEMY := 1
 
 var _rng := RandomNumberGenerator.new()
-var _materials: Dictionary = {}
-var _tables: Array[Node3D] = []
-var _table_busy: Array[bool] = [false,false,false,false]
-var _customers: Array[Dictionary] = []
-var _next_customer_id := 1
-var _spawn_timer := 1.0
-var _selected_customer_id := -1
-var _cash := 4000
-var _rating := 5.0
-var _level := 1
-var _served := 0
-var _combo := 0
-var _stock: Array[int] = []
-var _recipe_step := 0
-var _quality := 100
-var _mixed := false
-var _bar_closed := false
-var _scene_time := 0.0
-var _ui_timer := 0.0
-var _message_timer := 0.0
-var _message := "Sahil kafene hoş geldin! Bir sipariş seç."
-
-var _camera: Camera3D
-var _ui_root: Control
-var _header_cash: Label
-var _header_rating: Label
-var _header_level: Label
-var _orders_box: HBoxContainer
-var _recipe_label: Label
-var _quality_bar: ProgressBar
-var _status_label: Label
-var _stock_grid: GridContainer
-var _mix_button: Button
-var _serve_button: Button
-var _closed_panel: PanelContainer
+var _terrain: Array = []
+var _units: Array[Dictionary] = []
+var _buildings: Array[Dictionary] = []
+var _selected := -1
+var _reachable: Dictionary = {}
+var _gold := 520
+var _turn := 1
+var _active_side := PLAYER
+var _game_over := false
+var _message := "Mavi Muhafızlar! Kralını koru ve düşman kralını yen."
+var _message_time := 5.0
+var _round_income := 0
+var _board: Control
+var _hud: Control
+var _gold_label: Label
+var _turn_label: Label
+var _detail_label: Label
+var _message_label: Label
+var _end_button: Button
+var _recruit_button: Button
+var _undo_button: Button
+var _undo_snapshot: Dictionary = {}
+var _last_move: Dictionary = {}
 
 func _ready() -> void:
     _rng.randomize()
-    _stock.resize(INGREDIENTS.size())
-    _stock.fill(40)
-    _build_environment()
-    _build_tables()
-    _build_hud()
-    for i in range(3):
-        _spawn_customer()
-    _activate_cafe_camera()
-    _refresh_hud()
-
-func _activate_cafe_camera() -> void:
-    if not is_instance_valid(_camera):
-        push_error("Sunny Sip Bar: Camera3D oluşturulamadı.")
-        return
-    if not _camera.is_inside_tree():
-        return
-    _camera.make_current()
-    print("SUNNY_SIP_3D_CAMERA_CURRENT=",_camera.is_current(),
-        " CAMERA_POSITION=",_camera.global_position,
-        " WORLD_MESHES=",_count_world_meshes(self)) 
-
-func _count_world_meshes(node: Node) -> int:
-    var count:=0
-    for child in node.get_children():
-        if child is MeshInstance3D:
-            count+=1
-        count+=_count_world_meshes(child)
-    return count
+    _build_map()
+    _build_buildings()
+    _build_starting_armies()
+    _build_ui()
+    queue_redraw()
+    _refresh_ui()
+    print("ANCIENT_EMPIRES_SCENE_READY=true GRID_TILES=", MAP_W * MAP_H, " PLAYER_UNITS=", _count_side(PLAYER))
 
 func _process(delta: float) -> void:
-    _scene_time += delta
-    _message_timer = maxf(0.0,_message_timer-delta)
-    if not _bar_closed and _customers.size()<4:
-        _spawn_timer -= delta
-        if _spawn_timer<=0.0:
-            _spawn_customer()
-            _spawn_timer=2.0
-    _update_customers(delta)
-    _update_water_and_decor()
-    _ui_timer -= delta
-    if _ui_timer<=0.0:
-        _ui_timer=0.35
-        _refresh_hud()
+    _message_time = maxf(0.0, _message_time - delta)
+    if _message_time <= 0.0 and not _game_over:
+        _message_label.text = "Birliğini seç, mavi alanlarda ilerle, kırmızı alanlarda saldır."
+    _board.queue_redraw()
 
-# WORLD, CAMERA AND LIGHTING
+func _build_map() -> void:
+    _terrain.clear()
+    for y in range(MAP_H):
+        var row: Array[String] = []
+        for x in range(MAP_W):
+            var kind := "plain"
+            if (x * 7 + y * 11) % 19 == 0:
+                kind = "forest"
+            elif (x * 3 + y * 5) % 23 == 0:
+                kind = "hill"
+            if (x == 4 and y in [2,3,4,5,6]) or (x == 5 and y in [5,6,7]):
+                kind = "water"
+            if (x == 2 and y == 6) or (x == 7 and y == 3):
+                kind = "mountain"
+            if x == 4 or y == 5:
+                if kind == "plain":
+                    kind = "road"
+            row.append(kind)
+        _terrain.append(row)
+    # Keep both deployment zones accessible.
+    for p in [Vector2i(1,1),Vector2i(1,2),Vector2i(2,1),Vector2i(2,2),Vector2i(8,7),Vector2i(8,8),Vector2i(7,8),Vector2i(7,7)]:
+        _terrain[p.y][p.x] = "plain"
+    _terrain[4][4] = "road"
+    _terrain[4][5] = "road"
 
-func _build_environment() -> void:
-    var world:=WorldEnvironment.new()
-    var environment:=Environment.new()
-    environment.background_mode=Environment.BG_COLOR
-    environment.background_color=Color("#83D8EC")
-    environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color=Color("#FFE5C4")
-    environment.ambient_light_energy=1.0
-    environment.tonemap_mode=Environment.TONE_MAPPER_FILMIC
-    environment.ambient_light_color=Color("#FFFFFF")
-    world.environment=environment
-    add_child(world)
+func _build_buildings() -> void:
+    _buildings = [
+        {"pos":Vector2i(1,1),"kind":"castle","owner":PLAYER,"name":"Mavi Kale"},
+        {"pos":Vector2i(8,8),"kind":"castle","owner":ENEMY,"name":"Kara Kale"},
+        {"pos":Vector2i(2,7),"kind":"farm","owner":-1,"name":"Batı Çiftliği"},
+        {"pos":Vector2i(7,2),"kind":"farm","owner":-1,"name":"Doğu Çiftliği"}
+    ]
 
-    var sun:=DirectionalLight3D.new()
-    sun.name="WarmIslandSun"
-    sun.rotation_degrees=Vector3(-48,-28,0)
-    sun.light_color=Color("#FFF0D4")
-    sun.light_energy=1.25
-    sun.shadow_enabled=true
-    add_child(sun)
+func _add_unit(kind: String, side: int, pos: Vector2i) -> void:
+    var data: Dictionary = UNIT[kind]
+    _units.append({"kind":kind,"side":side,"pos":pos,"hp":int(data["hp"]),"max_hp":int(data["hp"]),
+        "moved":false,"acted":false,"xp":0,"rank":0,"poison":0})
 
-    var fill:=OmniLight3D.new()
-    fill.position=Vector3(0,7,2)
-    fill.light_color=Color("#9AD8F5")
-    fill.light_energy=0.38
-    fill.omni_range=22.0
-    add_child(fill)
+func _build_starting_armies() -> void:
+    _units.clear()
+    _add_unit("king",PLAYER,Vector2i(1,1))
+    _add_unit("soldier",PLAYER,Vector2i(2,1))
+    _add_unit("archer",PLAYER,Vector2i(1,2))
+    _add_unit("soldier",PLAYER,Vector2i(2,2))
+    _add_unit("king",ENEMY,Vector2i(8,8))
+    _add_unit("soldier",ENEMY,Vector2i(7,8))
+    _add_unit("archer",ENEMY,Vector2i(8,7))
+    _add_unit("spider",ENEMY,Vector2i(7,7))
 
-    _camera=Camera3D.new()
-    _camera.name="IsometricCafeCamera"
-    _camera.projection=Camera3D.PROJECTION_ORTHOGONAL
-    _camera.size=20.5
-    _camera.position=Vector3(0,15.0,20.5)
-    _camera.look_at(Vector3(0,1.15,-1.15),Vector3.UP)
-    _camera.near=0.05
-    _camera.far=160.0
-    _camera.keep_aspect=Camera3D.KEEP_HEIGHT
-    _camera.cull_mask=0xFFFFF
-    add_child(_camera)
-    # Kamerayı sahne ağacına girdikten sonra etkinleştir.
-    _camera.make_current()
-    call_deferred("_activate_cafe_camera")
+func _build_ui() -> void:
+    _hud = Control.new()
+    _hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _hud.mouse_filter = Control.MOUSE_FILTER_PASS
+    add_child(_hud)
+    _make_panel(Vector2(18,22),Vector2(684,112),Color("#243B54"))
+    var title := _make_label("THORIN TACTICS",Vector2(38,36),Vector2(400,40),26,Color("#F5E8C9"))
+    title.add_theme_font_size_override("font_size",26)
+    _gold_label = _make_label("",Vector2(430,39),Vector2(245,34),22,Color("#F4D27A"))
+    _turn_label = _make_label("",Vector2(40,91),Vector2(640,28),16,Color("#D4E1EB"))
+    _make_panel(Vector2(18,158),Vector2(684,76),Color("#EDE2C7"))
+    _message_label = _make_label(_message,Vector2(34,174),Vector2(650,44),16,Color("#35465A"))
+    _make_panel(Vector2(18,925),Vector2(684,250),Color("#EDE2C7"))
+    _detail_label = _make_label("Birlik seçilmedi.",Vector2(36,941),Vector2(648,54),17,Color("#35465A"))
+    _make_label("HAMLELER",Vector2(36,1000),Vector2(180,24),14,Color("#64735E"))
+    _end_button = _make_button("TURU BİTİR",Vector2(36,1040),Vector2(205,76),Color("#315F83"))
+    _end_button.pressed.connect(_on_end_turn)
+    _recruit_button = _make_button("ASKER AL",Vector2(257,1040),Vector2(205,76),Color("#8B6A3D"))
+    _recruit_button.pressed.connect(_on_recruit)
+    _undo_button = _make_button("GERİ AL",Vector2(478,1040),Vector2(205,76),Color("#65745C"))
+    _undo_button.pressed.connect(_on_undo)
+    _make_panel(Vector2(18,1135),Vector2(684,330),Color("#243B54"))
+    _make_label("BİRLİK REHBERİ",Vector2(36,1152),Vector2(640,28),17,Color("#F5E8C9"))
+    _make_label("ASKER  •  OKÇU  •  KERTENKELE  •  BÜYÜCÜ  •  IŞIK RUHU\nÖRÜMCEK  •  GOLEM  •  MANCINIK  •  WYVERN",Vector2(36,1190),Vector2(640,58),14,Color("#D7E2E8"))
+    _make_label("Kale ve çiftlikleri ele geçirerek altın kazan.\nKendi binalarında tur başına 2 can yenile. Kralını kaybetme!",Vector2(36,1260),Vector2(640,62),14,Color("#E8D7B2"))
+    _make_label("MAVİ: hareket alanı     KIRMIZI: saldırı menzili     SARI: seçili birlik",Vector2(36,1340),Vector2(640,54),13,Color("#F5E8C9"))
 
-    var ocean:=PlaneMesh.new()
-    ocean.size=Vector2(28,12)
-    _add_mesh(self,"TurquoiseSea",ocean,_mat("#53C4D5",0.28),Vector3(0,-0.40,-11.5))
-    var sand:=PlaneMesh.new()
-    sand.size=Vector2(23,19)
-    _add_mesh(self,"WarmBeach",sand,_mat("#F4D49A"),Vector3(0,-0.31,-1.2))
+func _make_panel(pos: Vector2, size: Vector2, color: Color) -> Panel:
+    var panel := Panel.new()
+    panel.position = pos
+    panel.size = size
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.corner_radius_top_left = 18
+    style.corner_radius_top_right = 18
+    style.corner_radius_bottom_left = 18
+    style.corner_radius_bottom_right = 18
+    style.border_width_left = 2
+    style.border_width_top = 2
+    style.border_width_right = 2
+    style.border_width_bottom = 2
+    style.border_color = color.lightened(0.16)
+    panel.add_theme_stylebox_override("panel",style)
+    _hud.add_child(panel)
+    return panel
 
-    _make_box(self,"WoodenCafeDeck",Vector3(12.4,0.34,11.8),Vector3(0,-0.10,-1.0),_mat("#B97849"))
-    for i in range(26):
-        var z:float=-6.7+float(i)*0.43
-        var tone:String="#C88A58" if i%2==0 else "#B97949"
-        _make_box(self,"DeckPlank_%02d"%i,Vector3(12.1,0.018,0.37),Vector3(0,0.083,z),_mat(tone))
-    _make_box(self,"FrontDeckTrim",Vector3(12.5,0.22,0.18),Vector3(0,-0.05,4.88),_mat("#895333"))
+func _make_label(text_value: String, pos: Vector2, size: Vector2, font_size: int, color: Color) -> Label:
+    var label := Label.new()
+    label.text = text_value
+    label.position = pos
+    label.size = size
+    label.add_theme_font_size_override("font_size",font_size)
+    label.add_theme_color_override("font_color",color)
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _hud.add_child(label)
+    return label
 
-    for i in range(8):
-        var wave:=_make_box(self,"SeaGlint_%02d"%i,Vector3(9.0+float(i%3),0.025,0.035),
-            Vector3(-0.4,-0.17,-9.4-float(i)*0.35),_mat("#B5EEF0",0.25))
-        wave.set_meta("wave_phase",float(i)*0.9)
+func _make_button(text_value: String, pos: Vector2, size: Vector2, color: Color) -> Button:
+    var button := Button.new()
+    button.text = text_value
+    button.position = pos
+    button.size = size
+    button.add_theme_font_size_override("font_size",18)
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.corner_radius_top_left = 14
+    style.corner_radius_top_right = 14
+    style.corner_radius_bottom_left = 14
+    style.corner_radius_bottom_right = 14
+    button.add_theme_stylebox_override("normal",style)
+    var hover := style.duplicate()
+    hover.bg_color = color.lightened(0.15)
+    button.add_theme_stylebox_override("hover",hover)
+    button.add_theme_color_override("font_color",Color.WHITE)
+    _hud.add_child(button)
+    return button
 
-    _build_cafe_hut()
-    _build_palm(Vector3(-5.7,0,-3.4),1.05)
-    _build_palm(Vector3(5.75,0,-3.3),0.90)
-    _build_palm(Vector3(-6.1,0,2.7),0.74)
-    _build_palm(Vector3(6.1,0,2.9),0.78)
-    _make_decor()
-    _make_box(self,"PathRunner",Vector3(10.4,0.03,1.55),Vector3(0,0.11,3.05),_mat("#E9C28D"))
+func _draw() -> void:
+    draw_rect(Rect2(Vector2.ZERO,Vector2(720,1600)),Color("#172B40"))
+    # Decorative stone frame around the battlefield.
+    draw_rect(Rect2(37,257,646,646),Color("#C5B28B"))
+    for y in range(MAP_H):
+        for x in range(MAP_W):
+            var pos := MAP_ORIGIN + Vector2(x*TILE,y*TILE)
+            var kind: String = _terrain[y][x]
+            var info: Dictionary = TERRAIN[kind]
+            var rect := Rect2(pos,Vector2(TILE-2,TILE-2))
+            draw_rect(rect,info["color"])
+            _draw_terrain_detail(kind,rect,x,y)
+            draw_rect(rect,Color("#263A36",0.42),false,1.4)
+    for building in _buildings:
+        _draw_building(building)
+    if _selected >= 0 and _selected < _units.size():
+        for key in _reachable.keys():
+            var p: Vector2i = key
+            var rect := Rect2(MAP_ORIGIN+Vector2(p.x*TILE,p.y*TILE),Vector2(TILE-2,TILE-2))
+            draw_rect(rect,Color("#4DA9F0",0.42))
+        var u: Dictionary = _units[_selected]
+        var up: Vector2i = u["pos"]
+        draw_rect(Rect2(MAP_ORIGIN+Vector2(up.x*TILE,up.y*TILE),Vector2(TILE-2,TILE-2)),Color("#F6D75B",0.48),false,4.0)
+        for enemy in _units:
+            if enemy["side"] != PLAYER and _distance(up,enemy["pos"]) <= int(UNIT[u["kind"]]["range"]):
+                var ep: Vector2i = enemy["pos"]
+                draw_rect(Rect2(MAP_ORIGIN+Vector2(ep.x*TILE,ep.y*TILE),Vector2(TILE-2,TILE-2)),Color("#E75D55",0.42))
+    for i in range(_units.size()):
+        _draw_unit(_units[i],i==_selected)
+    # Map coordinates.
+    for x in range(MAP_W):
+        draw_string(ThemeDB.fallback_font,MAP_ORIGIN+Vector2(x*TILE+23,-8),str(x+1),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#E7D9B8"))
+    for y in range(MAP_H):
+        draw_string(ThemeDB.fallback_font,MAP_ORIGIN+Vector2(-17,y*TILE+36),String.chr(65+y),HORIZONTAL_ALIGNMENT_LEFT,-1,11,Color("#E7D9B8"))
 
-func _build_cafe_hut() -> void:
-    _make_box(self,"CafeBackWall",Vector3(10.3,3.35,0.42),Vector3(0,1.63,-6.65),_mat("#FFEBCB"))
-    _make_box(self,"CafeWallLowerTrim",Vector3(10.4,0.22,0.5),Vector3(0,0.28,-6.38),_mat("#D79A65"))
-    _make_box(self,"CafeWindow",Vector3(5.3,1.45,0.08),Vector3(-1.0,2.05,-6.39),_mat("#6ABCC2",0.25))
-    _make_box(self,"CafeWindowFrameTop",Vector3(5.55,0.10,0.16),Vector3(-1.0,2.82,-6.27),_mat("#FFF5D9"))
-    _make_box(self,"CafeWindowFrameLeft",Vector3(0.12,1.55,0.16),Vector3(-3.72,2.08,-6.27),_mat("#FFF5D9"))
-    _make_box(self,"CafeWindowFrameRight",Vector3(0.12,1.55,0.16),Vector3(1.72,2.08,-6.27),_mat("#FFF5D9"))
-    _make_box(self,"CafeWindowDivider",Vector3(0.10,1.45,0.18),Vector3(-1.0,2.05,-6.24),_mat("#FFF5D9"))
-    _make_box(self,"CafeDoor",Vector3(1.55,2.45,0.12),Vector3(3.48,1.25,-6.34),_mat("#B9794E"))
-    _make_box(self,"CafeDoorGlass",Vector3(1.17,1.35,0.06),Vector3(3.48,1.62,-6.24),_mat("#94DDE0",0.22))
-    _make_box(self,"CafeSignBoard",Vector3(4.6,0.65,0.18),Vector3(0,3.18,-6.16),_mat("#FFF7DE"))
-    _make_label_in_world(Vector3(0,3.18,-6.04),"SUNNY SIP",Color("#657A53"),0.50)
+func _draw_terrain_detail(kind: String, rect: Rect2, x: int, y: int) -> void:
+    var center := rect.position + rect.size*0.5
+    if kind == "forest":
+        for i in range(3):
+            var offset := Vector2(float((i*13+x*7)%38)-19,float((i*17+y*9)%34)-17)
+            draw_colored_polygon(PackedVector2Array([center+offset+Vector2(0,-18),center+offset+Vector2(-13,8),center+offset+Vector2(13,8)]),Color("#28613F"))
+            draw_rect(Rect2(center+offset+Vector2(-2,6),Vector2(4,10)),Color("#765238"))
+    elif kind == "hill":
+        draw_colored_polygon(PackedVector2Array([center+Vector2(-22,13),center+Vector2(-8,-13),center+Vector2(22,13)]),Color("#D0BD7D"))
+        draw_line(center+Vector2(-8,-13),center+Vector2(22,13),Color("#8E835D"),2)
+    elif kind == "mountain":
+        draw_colored_polygon(PackedVector2Array([center+Vector2(-24,19),center+Vector2(0,-24),center+Vector2(24,19)]),Color("#B8C0C4"))
+        draw_colored_polygon(PackedVector2Array([center+Vector2(-8,-8),center+Vector2(0,-24),center+Vector2(10,-7)]),Color("#F2F1E8"))
+    elif kind == "water":
+        for i in range(3):
+            var yy := center.y-13+i*13
+            draw_line(Vector2(rect.position.x+10,yy),Vector2(rect.end.x-10,yy),Color("#B7E4E9",0.72),2)
+    elif kind == "road":
+        draw_line(Vector2(center.x,rect.position.y+5),Vector2(center.x,rect.end.y-5),Color("#E6D2A8"),4)
 
-    var stripe_colors:=["#F47F72","#F5D36C","#F47F72","#F5D36C","#F47F72","#F5D36C","#F47F72"]
-    for i in range(7):
-        var x:float=-4.55+float(i)*1.52
-        _make_box(self,"AwningStripe_%d"%i,Vector3(1.48,0.22,1.55),Vector3(x,3.42,-5.72),_mat(stripe_colors[i]))
-        _make_sphere(self,"AwningScallop_%d"%i,Vector3(x,3.30,-4.96),0.42,_mat(stripe_colors[i]),Vector3(1.75,0.42,0.52))
-    _make_box(self,"AwningCanopy",Vector3(10.8,0.12,1.72),Vector3(0,3.56,-5.72),_mat("#FFF4D4"))
-
-    _make_box(self,"BarCounterBody",Vector3(9.8,0.92,0.92),Vector3(0,0.58,-4.55),_mat("#9D603D"))
-    _make_box(self,"BarCounterTop",Vector3(10.05,0.17,1.12),Vector3(0,1.10,-4.52),_mat("#E5AD73"))
-    _make_box(self,"CounterFrontPanel",Vector3(8.8,0.45,0.06),Vector3(0,0.64,-4.06),_mat("#C98550"))
-    for x in [-3.9,-2.1,2.1,3.9]:
-        _make_box(self,"CounterDetail",Vector3(0.05,0.34,0.03),Vector3(x,0.64,-4.015),_mat("#F4D0A0"))
-    _make_box(self,"CoffeeMachine",Vector3(1.15,1.05,0.78),Vector3(-3.2,1.72,-5.02),_mat("#F8EBD2",0.28))
-    _make_box(self,"CoffeeMachineScreen",Vector3(0.68,0.39,0.08),Vector3(-3.2,1.85,-4.60),_mat("#4B7E7D",0.18))
-    _make_box(self,"CoffeeMachineDisplay",Vector3(0.47,0.21,0.035),Vector3(-3.2,1.85,-4.55),_mat("#204A4E"))
-    _make_cylinder(self,"CoffeeKnob",0.10,0.10,0.12,Vector3(-3.2,1.20,-4.57),_mat("#D4A15D"))
-    _make_box(self,"JuiceDispenser",Vector3(0.85,1.25,0.78),Vector3(3.1,1.82,-5.0),_mat("#F7E8C8"))
-    _make_box(self,"DispenserJuice",Vector3(0.58,0.46,0.07),Vector3(3.1,1.77,-4.57),_mat("#F9AC43"))
-    for j in range(5):
-        _make_sphere(self,"CounterFruit_%d"%j,Vector3(-1.5+float(j)*0.35,1.31,-4.25),0.17,
-            _mat(["#EFA047","#F5D44E","#E95779","#73B879","#F5B6A1"][j]),Vector3(1.0,0.66,1.0))
-    _make_box(self,"CounterMenuBoard",Vector3(1.35,0.88,0.12),Vector3(0,2.05,-5.78),_mat("#496A58"))
-    _make_label_in_world(Vector3(0,2.13,-5.69),"FRESH DRINKS",Color("#FFF1D1"),0.19)
-
-func _build_palm(position: Vector3, scale_factor: float) -> void:
-    var tree:=Node3D.new()
-    tree.position=position
-    tree.scale=Vector3.ONE*scale_factor
-    add_child(tree)
-    _make_cylinder(tree,"PalmTrunk",0.14,0.26,3.0,Vector3(0,1.45,0),_mat("#9C6843"),Vector3(0,0,-0.13))
-    _make_sphere(tree,"PalmCrown",Vector3(0,2.96,0),0.35,_mat("#8BBD69"),Vector3(1.15,0.75,1.0))
-    for i in range(8):
-        var angle:float=TAU*float(i)/8.0
-        var leaf:=_make_sphere(tree,"PalmLeaf_%d"%i,Vector3(cos(angle)*0.78,2.84+sin(angle*2.0)*0.10,sin(angle)*0.78),
-            0.52,_mat("#3F9D68"),Vector3(1.55,0.12,0.43))
-        leaf.rotation.y=-angle
-        leaf.rotation.z=-0.28
-    for i in range(3):
-        _make_sphere(tree,"Coconut_%d"%i,Vector3(cos(float(i)*2.1)*0.19,2.72,sin(float(i)*2.1)*0.19),
-            0.14,_mat("#8A573A"))
-
-func _make_decor() -> void:
-    for i in range(5):
-        var lantern:=_make_sphere(self,"CafeLantern_%d"%i,Vector3(-4.0+float(i)*2.0,3.9,-5.2),0.13,_mat("#FFD67B"))
-        lantern.scale=Vector3(0.70,1.1,0.70)
-    for x in [-5.5,5.5]:
-        _make_cylinder(self,"FlowerPot",0.40,0.40,0.46,Vector3(x,0.28,1.7),_mat("#C67C51"))
-        for i in range(5):
-            var angle:float=TAU*float(i)/5.0
-            _make_sphere(self,"TropicalPlant",Vector3(x+cos(angle)*0.25,0.75,1.7+sin(angle)*0.25),
-                0.25,_mat("#58A56B"),Vector3(0.65,1.4,0.65))
-
-func _build_tables() -> void:
-    _tables.clear()
-    for i in range(TABLE_X.size()):
-        var x:float=TABLE_X[i]
-        var table:=Node3D.new()
-        table.name="GuestTable_%d"%i
-        table.position=Vector3(x,0,TABLE_Z)
-        add_child(table)
-        _make_cylinder(table,"RoundWoodTop",0.70,0.70,0.17,Vector3(0,1.00,0),_mat("#E6B47A"))
-        _make_cylinder(table,"TableRim",0.72,0.72,0.065,Vector3(0,0.89,0),_mat("#9A603D"))
-        _make_cylinder(table,"TablePedestal",0.16,0.16,0.77,Vector3(0,0.48,0),_mat("#895536"))
-        for sx in [-1.0,1.0]:
-            for sz in [-1.0,1.0]:
-                _make_box(table,"TableFoot",Vector3(0.13,0.10,0.13),Vector3(sx*0.43,0.06,sz*0.43),_mat("#865338"))
-        _make_sphere(table,"TableFlower",Vector3(-0.22,1.13,0.02),0.12,_mat("#F4B7A7"))
-        _make_sphere(table,"TableLeaf",Vector3(-0.11,1.15,0.03),0.10,_mat("#54A96E"),Vector3(1.5,0.35,0.65))
-        _make_cylinder(table,"TableVase",0.10,0.10,0.25,Vector3(0.27,1.18,0.02),_mat("#8ED1D4",0.25))
-        _make_chair(Vector3(x,0,TABLE_Z-0.93),i)
-        _tables.append(table)
-
-func _make_chair(pos: Vector3, id: int) -> void:
-    var chair:=Node3D.new()
-    chair.name="GuestChair_%d"%id
-    chair.position=pos
-    add_child(chair)
-    _make_box(chair,"ChairSeat",Vector3(0.86,0.16,0.72),Vector3(0,0.66,0),_mat("#E9BC82"))
-    _make_box(chair,"ChairBack",Vector3(0.86,0.82,0.15),Vector3(0,1.08,-0.32),_mat("#C98555"))
-    for sx in [-0.32,0.32]:
-        _make_box(chair,"ChairLeg",Vector3(0.11,0.63,0.11),Vector3(sx,0.32,0.0),_mat("#865338"))
-
-func _update_water_and_decor() -> void:
-    for child in get_children():
-        if child is MeshInstance3D and child.has_meta("wave_phase"):
-            var phase:float=float(child.get_meta("wave_phase"))
-            child.position.x=-0.4+sin(_scene_time*0.62+phase)*0.35
-
-# PROCEDURAL 3D CHARACTERS AND GLASSWARE
-
-func _spawn_customer() -> void:
-    if _bar_closed or _customers.size()>=4:
-        return
-    var table_id: int=-1
-    for i in range(_table_busy.size()):
-        if not _table_busy[i]:
-            table_id=i
-            break
-    if table_id<0:
-        return
-    _table_busy[table_id]=true
-    var drink_id:int=_rng.randi_range(0,DRINKS.size()-1)
-    var guest_name:String=CUSTOMER_NAMES[_rng.randi_range(0,CUSTOMER_NAMES.size()-1)]
-    var side:float=-1.0 if TABLE_X[table_id]<0.0 else 1.0
-    var table_x:float=TABLE_X[table_id]
-    var seat:=Vector3(table_x,0.0,TABLE_Z-1.02)
-    var approach:=Vector3(table_x+side*1.05,0.0,TABLE_Z-1.02)
-    var spawn:=Vector3(side*7.0,0.0,-3.2+float(table_id%2)*1.2)
-    var model:=_create_character(guest_name)
-    var root:Node3D=model["root"]
-    root.position=spawn
-    var customer:Dictionary={
-        "id":_next_customer_id,"name":guest_name,"drink":drink_id,"table":table_id,
-        "state":"arriving","patience":1.0,"anger_timer":0.0,"drink_timer":0.0,
-        "anim_time":_rng.randf_range(0.0,TAU),"route":[approach,seat],"route_step":0,
-        "exit_route":[],"model":model,"rejecting":false,"cup":null
-    }
-    _next_customer_id+=1
-    _customers.append(customer)
-    _message="%s kafeye geldi. %s istiyor."%[guest_name,DRINKS[drink_id]["name"]]
-    _message_timer=2.2
-    if _selected_customer_id<0:
-        _selected_customer_id=int(customer["id"])
-
-func _create_character(character_name: String) -> Dictionary:
-    var root:=Node3D.new()
-    root.name="Customer3D_"+character_name
-    var shirt:=_mat(SHIRT_COLORS[_rng.randi_range(0,SHIRT_COLORS.size()-1)])
-    var skin:=_mat(SKIN_COLORS[_rng.randi_range(0,SKIN_COLORS.size()-1)])
-    var hair:=_mat(HAIR_COLORS[_rng.randi_range(0,HAIR_COLORS.size()-1)])
-    var pants:=_mat("#55779B")
-    _make_capsule(root,"SoftShirtBody",Vector3(0,0.99,0),0.32,1.02,shirt)
-    _make_box(root,"ApronFront",Vector3(0.34,0.48,0.045),Vector3(0,1.00,0.315),_mat("#F4E4C6"))
-    _make_capsule(root,"Neck",Vector3(0,1.48,0.02),0.12,0.27,skin)
-    _make_sphere(root,"FriendlyFace",Vector3(0,1.78,0.05),0.36,skin,Vector3(1.0,1.12,0.92))
-    _make_sphere(root,"SoftHair",Vector3(0,2.00,0.025),0.35,hair,Vector3(1.08,0.58,1.02))
-    _make_sphere(root,"HairLock",Vector3(-0.20,1.94,0.24),0.16,hair,Vector3(1.25,0.52,0.72))
-    for side in [-1.0,1.0]:
-        _make_sphere(root,"Ear",Vector3(side*0.34,1.76,0.07),0.085,skin)
-        _make_sphere(root,"Eye",Vector3(side*0.125,1.81,0.365),0.042,_mat("#342A25"),Vector3(0.8,1.0,0.55))
-    var left_brow:=_make_box(root,"LeftEyebrow",Vector3(0.16,0.035,0.045),Vector3(-0.13,1.92,0.365),hair)
-    var right_brow:=_make_box(root,"RightEyebrow",Vector3(0.16,0.035,0.045),Vector3(0.13,1.92,0.365),hair)
-    var mouth:=_make_sphere(root,"Smile",Vector3(0,1.62,0.37),0.055,_mat("#8F4F48"),Vector3(1.35,0.34,0.40))
-    _make_sphere(root,"CheekLeft",Vector3(-0.23,1.68,0.34),0.065,_mat("#E99A8F"),Vector3(1.3,0.8,0.25))
-    _make_sphere(root,"CheekRight",Vector3(0.23,1.68,0.34),0.065,_mat("#E99A8F"),Vector3(1.3,0.8,0.25))
-
-    var left_arm:=Node3D.new()
-    left_arm.position=Vector3(-0.34,1.28,0.02)
-    root.add_child(left_arm)
-    _make_capsule(left_arm,"LeftArm",Vector3(0,-0.28,0.12),0.105,0.62,skin)
-    _make_sphere(left_arm,"LeftHand",Vector3(0,-0.56,0.20),0.115,skin)
-    var right_arm:=Node3D.new()
-    right_arm.position=Vector3(0.34,1.28,0.02)
-    root.add_child(right_arm)
-    _make_capsule(right_arm,"RightArm",Vector3(0,-0.28,0.12),0.105,0.62,skin)
-    _make_sphere(right_arm,"RightHand",Vector3(0,-0.56,0.20),0.115,skin)
-
-    var left_leg:=Node3D.new()
-    left_leg.position=Vector3(-0.15,0.56,0)
-    root.add_child(left_leg)
-    _make_capsule(left_leg,"LeftLeg",Vector3(0,-0.24,0),0.12,0.56,pants)
-    _make_box(left_leg,"LeftShoe",Vector3(0.22,0.12,0.36),Vector3(0,-0.52,0.10),_mat("#FFF0D8"))
-    var right_leg:=Node3D.new()
-    right_leg.position=Vector3(0.15,0.56,0)
-    root.add_child(right_leg)
-    _make_capsule(right_leg,"RightLeg",Vector3(0,-0.24,0),0.12,0.56,pants)
-    _make_box(right_leg,"RightShoe",Vector3(0.22,0.12,0.36),Vector3(0,-0.52,0.10),_mat("#FFF0D8"))
-    add_child(root)
-    return {"root":root,"left_arm":left_arm,"right_arm":right_arm,
-        "left_leg":left_leg,"right_leg":right_leg,"left_brow":left_brow,
-        "right_brow":right_brow,"mouth":mouth}
-
-func _make_drink_model(drink_id: int) -> Node3D:
-    var drink:Dictionary=DRINKS[drink_id]
-    var model:=Node3D.new()
-    model.name="ServedDrink_"+str(drink_id)
-    var style:int=int(drink["cup"])
-    var top_radius:float=0.17
-    var bottom_radius:float=0.13
-    var height:float=0.50
-    if style==1:
-        top_radius=0.22
-        bottom_radius=0.15
-        height=0.55
-    elif style==2:
-        top_radius=0.19
-        bottom_radius=0.16
-        height=0.38
-    elif style==3:
-        top_radius=0.16
-        bottom_radius=0.11
-        height=0.62
-    elif style==4:
-        top_radius=0.22
-        bottom_radius=0.19
-        height=0.48
-    var glassmat:=StandardMaterial3D.new()
-    glassmat.albedo_color=Color(0.92,0.97,0.96,0.62)
-    glassmat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-    glassmat.roughness=0.15
-    glassmat.metallic=0.08
-    _make_cylinder(model,"CrystalGlass",top_radius,bottom_radius,height,Vector3.ZERO,glassmat)
-    _make_cylinder(model,"ColorfulDrink",top_radius*0.91,bottom_radius*0.92,height*0.68,
-        Vector3(0,-0.035,0),_mat(drink["color"],0.22))
-    _make_cylinder(model,"CupBase",bottom_radius*1.12,bottom_radius*1.12,0.045,
-        Vector3(0,-height*0.48,0),_mat("#FFF1D9",0.25))
-    var straw:=_make_cylinder(model,"StripedStraw",0.022,0.022,height*0.48,
-        Vector3(0.055,height*0.48,0.01),_mat("#FFF5DC"))
-    straw.rotation.z=-0.16
-    _make_sphere(model,"FruitGarnish",Vector3(-0.09,height*0.48,0.015),0.105,
-        _mat(INGREDIENTS[int(drink["recipe"][0])]["color"]),Vector3(1.3,0.45,0.95))
-    _make_sphere(model,"MintLeaf",Vector3(0.08,height*0.47,-0.015),0.08,_mat("#49A96D"),Vector3(1.3,0.25,0.8))
-    if style==2:
-        _make_sphere(model,"MugHandleTop",Vector3(0.22,0.05,0),0.095,_mat("#F9EBD5"),Vector3(0.6,0.9,0.5))
-        _make_sphere(model,"MugHandleBottom",Vector3(0.22,-0.10,0),0.095,_mat("#F9EBD5"),Vector3(0.6,0.9,0.5))
-    return model
-
-# CUSTOMER WALK / WAIT / BANG / DRINK / LEAVE
-
-func _update_customers(delta: float) -> void:
-    for i in range(_customers.size()-1,-1,-1):
-        var c:Dictionary=_customers[i]
-        c["anim_time"]=float(c["anim_time"])+delta
-        var state:String=c["state"]
-        if _bar_closed and state!="leaving":
-            c["state"]="leaving"
-            c["exit_route"]=[Vector3(-7.5 if float(c["root"].position.x)<0.0 else 7.5,0,2.7)]
-            c["route_step"]=0
-            state="leaving"
-
-        if state=="arriving":
-            if _follow_route(c,delta,2.2):
-                c["state"]="waiting"
-                c["patience"]=1.0
-                c["root"].rotation.y=0.0
-                c["root"].scale=Vector3(1.0,0.88,1.0)
-                _message="%s masasına oturdu. Siparişi hazırla."%c["name"]
-                _message_timer=2.0
-        elif state=="waiting":
-            c["patience"]=maxf(0.0,float(c["patience"])-delta/25.0)
-            if float(c["patience"])<0.45:
-                c["state"]="angry"
-                c["anger_timer"]=0.0
-                _message="%s sabırsızlanmaya başladı!"%c["name"]
-                _message_timer=2.0
-        elif state=="angry":
-            if bool(c["rejecting"]):
-                c["anger_timer"]=float(c["anger_timer"])+delta
-                if float(c["anger_timer"])>1.5:
-                    _begin_leaving(c,true)
-            else:
-                c["anger_timer"]=float(c["anger_timer"])+delta
-                c["patience"]=maxf(0.0,float(c["patience"])-delta/12.0)
-                if float(c["anger_timer"])>3.0:
-                    c["state"]="banging"
-                    c["anger_timer"]=0.0
-                    _message="%s masaya vurmaya başladı! Hemen servis et!"%c["name"]
-                    _message_timer=2.5
-        elif state=="banging":
-            c["anger_timer"]=float(c["anger_timer"])+delta
-            if float(c["anger_timer"])>7.0:
-                _change_rating(-0.12)
-                _begin_leaving(c,false)
-        elif state=="drinking":
-            c["drink_timer"]=float(c["drink_timer"])-delta
-            if float(c["drink_timer"])<=0.0:
-                _message="%s içeceğini bitirdi. Masadan kalkıyor."%c["name"]
-                _message_timer=2.0
-                _begin_leaving(c,false)
-        elif state=="leaving":
-            if _follow_route(c,delta,3.0):
-                _remove_customer(i)
-                continue
-        _customers[i]=c
-        _animate_customer(c)
-
-func _follow_route(c: Dictionary, delta: float, speed: float) -> bool:
-    var route:Array=c["exit_route"] if c["state"]=="leaving" else c["route"]
-    var step:int=int(c["route_step"])
-    if step>=route.size():
-        return true
-    var root:Node3D=c["root"]
-    var target:Vector3=route[step]
-    var direction:Vector3=target-root.position
-    direction.y=0
-    if direction.length()>0.08:
-        root.position=root.position.move_toward(target,speed*delta)
-        root.rotation.y=atan2(direction.x,direction.z)
-        return false
-    root.position=target
-    c["route_step"]=step+1
-    return int(c["route_step"])>=route.size()
-
-func _animate_customer(c: Dictionary) -> void:
-    var model:Dictionary=c["model"]
-    var root:Node3D=model["root"]
-    var phase:float=float(c["anim_time"])
-    var state:String=c["state"]
-    var left_arm:Node3D=model["left_arm"]
-    var right_arm:Node3D=model["right_arm"]
-    var left_leg:Node3D=model["left_leg"]
-    var right_leg:Node3D=model["right_leg"]
-    var left_brow:MeshInstance3D=model["left_brow"]
-    var right_brow:MeshInstance3D=model["right_brow"]
-    var mouth:MeshInstance3D=model["mouth"]
-
-    if state=="arriving" or state=="leaving":
-        root.scale=Vector3.ONE
-        left_arm.rotation.z=sin(phase*8.0)*0.42
-        right_arm.rotation.z=-sin(phase*8.0)*0.42
-        left_leg.rotation.z=sin(phase*8.0)*0.34
-        right_leg.rotation.z=-sin(phase*8.0)*0.34
-        root.position.y=abs(sin(phase*8.0))*0.045
-        left_brow.rotation.z=0.0
-        right_brow.rotation.z=0.0
-        mouth.scale.y=0.35
-    elif state=="waiting":
-        root.scale=Vector3(1.0,0.88,1.0)
-        left_arm.rotation.z=0.0
-        right_arm.rotation.z=0.0
-        left_leg.rotation.z=0.0
-        right_leg.rotation.z=0.0
-        root.position.y=-0.10
-        mouth.scale.y=0.35
-    elif state=="angry" or state=="banging":
-        root.position.y=-0.10+abs(sin(phase*12.0))*0.035
-        left_brow.rotation.z=-0.30
-        right_brow.rotation.z=0.30
-        mouth.scale.y=0.90
-        if state=="banging":
-            var hit:float=abs(sin(phase*13.0))
-            left_arm.rotation.z=1.15+hit*0.82
-            right_arm.rotation.z=-1.15-hit*0.82
-            var table:Node3D=_tables[int(c["table"])]
-            table.rotation.z=sin(phase*26.0)*0.025
-            table.position.y=abs(sin(phase*13.0))*0.035
-        else:
-            left_arm.rotation.z=0.12
-            right_arm.rotation.z=-0.12
-    elif state=="drinking":
-        root.position.y=-0.10+sin(phase*4.4)*0.018
-        right_arm.rotation.z=-1.25+sin(phase*4.4)*0.08
-        left_arm.rotation.z=0.10
-        var cup:Node3D=c["cup"]
-        if is_instance_valid(cup):
-            cup.position=Vector3(0.49,1.42+sin(phase*4.4)*0.025,0.40)
-            cup.rotation.z=-0.14+sin(phase*4.4)*0.04
+func _draw_building(building: Dictionary) -> void:
+    var p: Vector2i = building["pos"]
+    var center := MAP_ORIGIN+Vector2(p.x*TILE+TILE*0.5,p.y*TILE+TILE*0.5)
+    if building["kind"] == "castle":
+        var wall := Color("#D6D1C0") if building["owner"] == PLAYER else Color("#665C68")
+        draw_rect(Rect2(center+Vector2(-20,-14),Vector2(40,31)),wall)
+        draw_rect(Rect2(center+Vector2(-25,-23),Vector2(12,15)),wall.lightened(0.1))
+        draw_rect(Rect2(center+Vector2(13,-23),Vector2(12,15)),wall.lightened(0.1))
+        draw_rect(Rect2(center+Vector2(-5,0),Vector2(10,17)),Color("#704C3D"))
+        draw_line(center+Vector2(0,-34),center+Vector2(0,-20),Color("#E8E1CF"),2)
+        draw_colored_polygon(PackedVector2Array([center+Vector2(1,-34),center+Vector2(18,-29),center+Vector2(1,-23)]),Color("#4F8BCB") if building["owner"]==PLAYER else Color("#C65C57"))
     else:
-        root.position.y=-0.10
+        draw_rect(Rect2(center+Vector2(-21,-11),Vector2(42,27)),Color("#9A6A45"))
+        draw_colored_polygon(PackedVector2Array([center+Vector2(-25,-10),center+Vector2(0,-27),center+Vector2(25,-10)]),Color("#D5B66E"))
+        draw_line(center+Vector2(-14,0),center+Vector2(14,0),Color("#F1DDA5"),3)
+        draw_line(center+Vector2(-14,8),center+Vector2(14,8),Color("#F1DDA5"),3)
+    if building["owner"] == PLAYER:
+        draw_circle(center+Vector2(23,-22),6,Color("#4F9FE2"))
+    elif building["owner"] == ENEMY:
+        draw_circle(center+Vector2(23,-22),6,Color("#D65D58"))
 
-func _begin_leaving(c: Dictionary, rejected: bool) -> void:
-    if c["state"]=="leaving":
+func _draw_unit(u: Dictionary, selected: bool) -> void:
+    var p: Vector2i = u["pos"]
+    var center := MAP_ORIGIN+Vector2(p.x*TILE+TILE*0.5,p.y*TILE+TILE*0.5)
+    var team_color := Color("#4C8FD0") if u["side"]==PLAYER else Color("#C75D57")
+    var info: Dictionary = UNIT[u["kind"]]
+    draw_ellipse(center+Vector2(0,20),Vector2(19,7),Color("#1D2B2B",0.35))
+    if selected:
+        draw_arc(center,25,0,TAU,32,Color("#FFE36C"),3.5)
+    draw_circle(center+Vector2(0,-3),18,Color("#263447"))
+    draw_circle(center+Vector2(0,-5),15,team_color)
+    # Pixel-like unit silhouettes differ by class.
+    match u["kind"]:
+        "king":
+            draw_rect(Rect2(center+Vector2(-10,-15),Vector2(20,18)),Color("#E9D8A5"))
+            draw_colored_polygon(PackedVector2Array([center+Vector2(-12,-17),center+Vector2(-8,-28),center+Vector2(-2,-20),center+Vector2(3,-29),center+Vector2(8,-18),center+Vector2(13,-24),center+Vector2(11,-13)]),Color("#F2CE52"))
+            draw_circle(center+Vector2(0,-5),5,team_color)
+        "archer":
+            draw_line(center+Vector2(-10,-15),center+Vector2(10,12),Color("#E9D5A5"),3)
+            draw_arc(center+Vector2(5,-2),15,-1.0,1.1,16,Color("#F0E4C6"),2)
+            draw_line(center+Vector2(-4,-8),center+Vector2(11,7),Color("#E7C97E"),2)
+        "wizard":
+            draw_colored_polygon(PackedVector2Array([center+Vector2(-15,-4),center+Vector2(0,-29),center+Vector2(15,-4)]),Color("#654D9A"))
+            draw_circle(center+Vector2(0,-5),8,Color("#E6C39C"))
+            draw_line(center+Vector2(14,-5),center+Vector2(20,-25),Color("#A77BD5"),3)
+        "lizard","wyvern":
+            draw_colored_polygon(PackedVector2Array([center+Vector2(-16,1),center+Vector2(-2,-11),center+Vector2(15,-2),center+Vector2(4,10)]),Color("#75BFA7"))
+            draw_circle(center+Vector2(9,-10),5,Color("#E8D6A5"))
+            if u["kind"]=="wyvern":
+                draw_colored_polygon(PackedVector2Array([center+Vector2(-3,-5),center+Vector2(-20,-22),center+Vector2(2,-14)]),Color("#E69A85"))
+                draw_colored_polygon(PackedVector2Array([center+Vector2(2,-5),center+Vector2(20,-22),center+Vector2(8,-11)]),Color("#E69A85"))
+        "spider":
+            for a in range(4):
+                draw_line(center+Vector2(-6,-3+a*3),center+Vector2(-20,-13+a*9),Color("#29242E"),3)
+                draw_line(center+Vector2(6,-3+a*3),center+Vector2(20,-13+a*9),Color("#29242E"),3)
+            draw_circle(center,9,Color("#342B3B"))
+        "golem":
+            draw_rect(Rect2(center+Vector2(-12,-17),Vector2(24,27)),Color("#B28A65"))
+            draw_rect(Rect2(center+Vector2(-9,-25),Vector2(18,13)),Color("#C4A17E"))
+        "catapult":
+            draw_line(center+Vector2(-14,9),center+Vector2(14,9),Color("#704C34"),4)
+            draw_line(center+Vector2(0,8),center+Vector2(0,-19),Color("#A77848"),4)
+            draw_circle(center+Vector2(0,-20),5,Color("#33363C"))
+        _:
+            draw_circle(center+Vector2(0,-10),8,Color("#E4C19C"))
+            draw_rect(Rect2(center+Vector2(-9,-3),Vector2(18,17)),info["color"])
+    # Team pennant.
+    draw_line(center+Vector2(15,-13),center+Vector2(15,-31),Color("#E6D8B5"),2)
+    draw_colored_polygon(PackedVector2Array([center+Vector2(16,-30),center+Vector2(28,-26),center+Vector2(16,-21)]),team_color)
+    # Health pips.
+    for h in range(int(u["hp"])):
+        draw_rect(Rect2(center+Vector2(-15+h*3.2,23),Vector2(2.5,4)),Color("#7DE08B"))
+
+func _input(event: InputEvent) -> void:
+    if _game_over or _active_side != PLAYER:
         return
-    c["state"]="leaving"
-    c["rejecting"]=false
-    var table_x:float=TABLE_X[int(c["table"])]
-    var side:float=-1.0 if table_x<0.0 else 1.0
-    c["exit_route"]=[Vector3(table_x+side*1.05,0,TABLE_Z-1.02),Vector3(side*7.5,0,2.6)]
-    c["route_step"]=0
-    var cup=c["cup"]
-    if cup!=null and is_instance_valid(cup):
-        cup.queue_free()
-    c["cup"]=null
-    if rejected:
-        _message="%s içeceği reddetti ve ödeme yapmadan gidiyor."%c["name"]
-        _message_timer=2.5
+    if event is InputEventScreenTouch and event.pressed:
+        _handle_board_tap(event.position)
+    elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+        _handle_board_tap(event.position)
 
-func _remove_customer(index: int) -> void:
-    var c:Dictionary=_customers[index]
-    var root:Node3D=c["root"]
-    if is_instance_valid(root):
-        root.queue_free()
-    var table_id:int=int(c["table"])
-    _table_busy[table_id]=false
-    _tables[table_id].rotation=Vector3.ZERO
-    _tables[table_id].position.y=0.0
-    if int(c["id"])==_selected_customer_id:
-        _selected_customer_id=-1
-        _reset_recipe()
-    _customers.remove_at(index)
-    _spawn_timer=minf(_spawn_timer,1.2)
+func _handle_board_tap(screen_pos: Vector2) -> void:
+    var local := screen_pos - MAP_ORIGIN
+    var x := int(floor(local.x/TILE))
+    var y := int(floor(local.y/TILE))
+    if x<0 or y<0 or x>=MAP_W or y>=MAP_H:
+        return
+    var cell := Vector2i(x,y)
+    var occupant := _unit_at(cell)
+    if _selected >= 0 and _selected < _units.size():
+        var selected_unit: Dictionary = _units[_selected]
+        if occupant>=0 and _units[occupant]["side"] != PLAYER:
+            if _can_attack(_selected,occupant):
+                _save_undo()
+                _attack(_selected,occupant)
+                return
+        if occupant<0 and _reachable.has(cell):
+            _save_undo()
+            selected_unit["pos"] = cell
+            selected_unit["moved"] = true
+            _units[_selected] = selected_unit
+            _capture_building(_selected)
+            _reachable.clear()
+            _refresh_ui()
+            queue_redraw()
+            return
+    if occupant>=0 and _units[occupant]["side"]==PLAYER:
+        _selected=occupant
+        _calculate_reachable(_selected)
+        _refresh_ui()
+        queue_redraw()
+    else:
+        _selected=-1
+        _reachable.clear()
+        _refresh_ui()
+        queue_redraw()
 
-# ORDER, RECIPE, CASH AND REPUTATION
+func _calculate_reachable(index: int) -> void:
+    _reachable.clear()
+    if index<0 or index>=_units.size():
+        return
+    var unit: Dictionary = _units[index]
+    if unit["moved"] or unit["side"] != PLAYER:
+        return
+    var max_move:int=UNIT[unit["kind"]]["move"]
+    var start:Vector2i=unit["pos"]
+    var queue:Array[Vector2i]=[start]
+    var costs:Dictionary={start:0}
+    while not queue.is_empty():
+        var current:Vector2i=queue.pop_front()
+        var current_cost:int=costs[current]
+        for direction in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+            var next:Vector2i=current+direction
+            if not _inside(next) or _unit_at(next)>=0:
+                continue
+            var terrain_name:String=_terrain[next.y][next.x]
+            if terrain_name=="mountain":
+                continue
+            if terrain_name=="water" and unit["kind"] not in ["lizard","wyvern"]:
+                continue
+            var step_cost:int=2 if terrain_name=="hill" else 1
+            var total:int=current_cost+step_cost
+            if total>max_move:
+                continue
+            if not costs.has(next) or total<int(costs[next]):
+                costs[next]=total
+                queue.append(next)
+    for cell in costs.keys():
+        if cell!=start:
+            _reachable[cell]=true
 
-func _find_customer_index(customer_id: int) -> int:
-    for i in range(_customers.size()):
-        if int(_customers[i]["id"])==customer_id:
+func _can_attack(attacker_index: int, defender_index: int) -> bool:
+    var attacker:Dictionary=_units[attacker_index]
+    var defender:Dictionary=_units[defender_index]
+    if attacker["side"]!=PLAYER or attacker["acted"]:
+        return false
+    var distance:int=_distance(attacker["pos"],defender["pos"])
+    return distance>=int(UNIT[attacker["kind"]]["range"]) and distance<=int(UNIT[attacker["kind"]]["range"]) if int(UNIT[attacker["kind"]]["range"])>1 else distance==1
+
+func _attack(attacker_index: int, defender_index: int) -> void:
+    if attacker_index>=_units.size() or defender_index>=_units.size():
+        return
+    var attacker:Dictionary=_units[attacker_index]
+    var defender:Dictionary=_units[defender_index]
+    var distance:int=_distance(attacker["pos"],defender["pos"])
+    var range_value:int=UNIT[attacker["kind"]]["range"]
+    if distance>range_value or (range_value==1 and distance!=1):
+        _set_message("Bu birlik bu mesafeden saldıramaz.")
+        return
+    var damage:=_damage(attacker,defender)
+    defender["hp"]=maxi(0,int(defender["hp"])-damage)
+    attacker["acted"]=true
+    attacker["xp"]=int(attacker["xp"])+1
+    if attacker["kind"]=="spider" and defender["hp"]>0:
+        defender["poison"]=2
+    _units[defender_index]=defender
+    _units[attacker_index]=attacker
+    _set_message("%s saldırdı: %d hasar!"%[UNIT[attacker["kind"]]["name"],damage])
+    if int(defender["hp"])<=0:
+        var dead_kind:String=defender["kind"]
+        var dead_side:int=defender["side"]
+        _units.remove_at(defender_index)
+        if defender_index<attacker_index:
+            attacker_index-=1
+        _rank_up(attacker_index)
+        if dead_kind=="king":
+            _finish_game(PLAYER if dead_side==ENEMY else ENEMY)
+            return
+        if dead_side==ENEMY and attacker["kind"]=="wizard":
+            _add_unit("skeleton",PLAYER,Vector2i(-1,-1)) if false else null
+    else:
+        # Counterattack only when the defender can strike back at this distance.
+        var counter_range:int=UNIT[defender["kind"]]["range"]
+        if distance<=counter_range and (counter_range>1 or distance==1) and defender["kind"] not in ["catapult"]:
+            var counter_damage:=maxi(1,int(float(_damage(defender,attacker))*0.65))
+            attacker["hp"]=maxi(0,int(attacker["hp"])-counter_damage)
+            _units[attacker_index]=attacker
+            _set_message("Karşı saldırı! %d hasar aldın."%counter_damage)
+            if int(attacker["hp"])<=0:
+                if attacker["kind"]=="king":
+                    _finish_game(ENEMY)
+                    return
+                _units.remove_at(attacker_index)
+    _selected=-1
+    _reachable.clear()
+    _check_victory()
+    _refresh_ui()
+    queue_redraw()
+
+func _damage(attacker: Dictionary, defender: Dictionary) -> int:
+    var base:int=UNIT[attacker["kind"]]["damage"]
+    var hp_factor:float=float(attacker["hp"])/float(attacker["max_hp"])
+    var rank_bonus:int=int(attacker["rank"])
+    var terrain_name:String=_terrain[defender["pos"].y][defender["pos"].x]
+    var defense:int=int(TERRAIN[terrain_name]["def"])
+    if defender["kind"]=="golem":
+        defense+=1
+    return clampi(int(round(float(base)*hp_factor))+rank_bonus-defense,1,8)
+
+func _rank_up(index: int) -> void:
+    if index<0 or index>=_units.size():
+        return
+    if int(_units[index]["xp"])>=3:
+        _units[index]["xp"]=0
+        _units[index]["rank"]=mini(3,int(_units[index]["rank"])+1)
+        _set_message("Birliğin rütbe atladı!")
+
+func _capture_building(unit_index: int) -> void:
+    var unit:Dictionary=_units[unit_index]
+    for i in range(_buildings.size()):
+        if _buildings[i]["pos"]==unit["pos"] and int(_buildings[i]["owner"])!=int(unit["side"]):
+            _buildings[i]["owner"]=unit["side"]
+            _set_message("%s ele geçirildi!"%_buildings[i]["name"])
+    queue_redraw()
+
+func _on_recruit() -> void:
+    if _game_over or _active_side!=PLAYER:
+        return
+    var king_index:=-1
+    for i in range(_units.size()):
+        if _units[i]["kind"]=="king" and _units[i]["side"]==PLAYER:
+            king_index=i
+            break
+    if king_index<0:
+        return
+    var king_pos:Vector2i=_units[king_index]["pos"]
+    var at_castle:=false
+    for building in _buildings:
+        if building["kind"]=="castle" and building["owner"]==PLAYER and building["pos"]==king_pos:
+            at_castle=true
+    if not at_castle:
+        _set_message("Asker almak için kralın kendi kalende durmalı.")
+        return
+    var spawn_pos:=Vector2i(-1,-1)
+    for direction in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP,Vector2i(1,1),Vector2i(-1,1)]:
+        var candidate:=king_pos+direction
+        if _inside(candidate) and _unit_at(candidate)<0 and _terrain[candidate.y][candidate.x] not in ["water","mountain"]:
+            spawn_pos=candidate
+            break
+    if spawn_pos.x<0:
+        _set_message("Kalede asker için boş yer yok.")
+        return
+    var kinds:=["soldier","archer","lizard","wizard","wisp","spider","golem","catapult","wyvern"]
+    var cost_sum:=0
+    for kind in kinds:
+        cost_sum+=int(UNIT[kind]["cost"])
+    var chosen:String="soldier"
+    # Simple recruit menu cycle: button buys the next affordable unit type.
+    for kind in kinds:
+        if int(UNIT[kind]["cost"])<=_gold:
+            chosen=kind
+            break
+    var cost:int=UNIT[chosen]["cost"]
+    if _gold<cost:
+        _set_message("Yeterli altın yok.")
+        return
+    _gold-=cost
+    _add_unit(chosen,PLAYER,spawn_pos)
+    _units[-1]["moved"]=true
+    _units[-1]["acted"]=true
+    _set_message("%s birliği kaleye katıldı. (-%d altın)"%[UNIT[chosen]["name"],cost])
+    _refresh_ui()
+    queue_redraw()
+
+func _on_undo() -> void:
+    if _undo_snapshot.is_empty():
+        _set_message("Geri alınacak hamle yok.")
+        return
+    _units=_undo_snapshot["units"].duplicate(true)
+    _buildings=_undo_snapshot["buildings"].duplicate(true)
+    _gold=int(_undo_snapshot["gold"])
+    _undo_snapshot.clear()
+    _selected=-1
+    _reachable.clear()
+    _set_message("Son hamle geri alındı.")
+    _refresh_ui()
+    queue_redraw()
+
+func _save_undo() -> void:
+    _undo_snapshot={"units":_units.duplicate(true),"buildings":_buildings.duplicate(true),"gold":_gold}
+
+func _on_end_turn() -> void:
+    if _game_over or _active_side!=PLAYER:
+        return
+    _active_side=ENEMY
+    _selected=-1
+    _reachable.clear()
+    _apply_income_and_healing(PLAYER)
+    _refresh_ui()
+    queue_redraw()
+    await get_tree().create_timer(0.45).timeout
+    _enemy_turn()
+    if not _game_over:
+        _turn+=1
+        _active_side=PLAYER
+        for i in range(_units.size()):
+            if _units[i]["side"]==PLAYER:
+                _units[i]["moved"]=false
+                _units[i]["acted"]=false
+                if int(_units[i]["poison"])>0:
+                    _units[i]["hp"]=maxi(0,int(_units[i]["hp"])-1)
+                    _units[i]["poison"]=int(_units[i]["poison"])-1
+        _apply_income_and_healing(ENEMY)
+        _set_message("Sıra sende! Tur %d"%_turn)
+        _refresh_ui()
+        queue_redraw()
+
+func _enemy_turn() -> void:
+    var enemy_indices:Array[int]=[]
+    for i in range(_units.size()):
+        if _units[i]["side"]==ENEMY:
+            enemy_indices.append(i)
+    for original_index in enemy_indices:
+        if original_index>=_units.size() or _game_over:
+            continue
+        var idx:=_find_unit_by_uid(_units[original_index])
+        if idx<0:
+            continue
+        var enemy:Dictionary=_units[idx]
+        enemy["moved"]=false
+        enemy["acted"]=false
+        var target_index:=_nearest_enemy(idx)
+        if target_index<0:
+            continue
+        var target:Dictionary=_units[target_index]
+        var attack_range:int=UNIT[enemy["kind"]]["range"]
+        if _distance(enemy["pos"],target["pos"])<=attack_range and (attack_range>1 or _distance(enemy["pos"],target["pos"])==1):
+            _attack_enemy(idx,target_index)
+        else:
+            var best_pos:Vector2i=enemy["pos"]
+            var best_dist:int=_distance(best_pos,target["pos"])
+            for direction in [Vector2i.UP,Vector2i.DOWN,Vector2i.LEFT,Vector2i.RIGHT]:
+                var candidate:Vector2i=enemy["pos"]+direction
+                if not _inside(candidate) or _unit_at(candidate)>=0:
+                    continue
+                var terrain_name:String=_terrain[candidate.y][candidate.x]
+                if terrain_name in ["water","mountain"] and enemy["kind"] not in ["lizard","wyvern"]:
+                    continue
+                var d:=_distance(candidate,target["pos"])
+                if d<best_dist:
+                    best_dist=d
+                    best_pos=candidate
+            enemy["pos"]=best_pos
+            enemy["moved"]=true
+            _units[idx]=enemy
+            _capture_building(idx)
+            var refreshed_target:=_nearest_enemy(idx)
+            if refreshed_target>=0 and _distance(_units[idx]["pos"],_units[refreshed_target]["pos"])<=attack_range and (attack_range>1 or _distance(_units[idx]["pos"],_units[refreshed_target]["pos"])==1):
+                _attack_enemy(idx,refreshed_target)
+        await get_tree().create_timer(0.16).timeout
+        queue_redraw()
+    _apply_income_and_healing(ENEMY)
+
+func _attack_enemy(attacker_index: int, defender_index: int) -> void:
+    if attacker_index>=_units.size() or defender_index>=_units.size():
+        return
+    var attacker:Dictionary=_units[attacker_index]
+    var defender:Dictionary=_units[defender_index]
+    var damage:=_damage(attacker,defender)
+    defender["hp"]=maxi(0,int(defender["hp"])-damage)
+    _units[defender_index]=defender
+    _units[attacker_index]["acted"]=true
+    if int(defender["hp"])<=0:
+        var dead_kind:String=defender["kind"]
+        var dead_side:int=defender["side"]
+        _units.remove_at(defender_index)
+        if dead_kind=="king":
+            _finish_game(PLAYER)
+            return
+        if defender_index<attacker_index:
+            attacker_index-=1
+        _rank_up(attacker_index)
+    else:
+        var counter_range:int=UNIT[defender["kind"]]["range"]
+        if _distance(attacker["pos"],defender["pos"])<=counter_range and (counter_range>1 or _distance(attacker["pos"],defender["pos"])==1):
+            var counter:=maxi(1,int(float(_damage(defender,attacker))*0.55))
+            _units[attacker_index]["hp"]=maxi(0,int(_units[attacker_index]["hp"])-counter)
+            if int(_units[attacker_index]["hp"])<=0:
+                if _units[attacker_index]["kind"]=="king":
+                    _finish_game(PLAYER)
+                    return
+                _units.remove_at(attacker_index)
+    _selected=-1
+    _reachable.clear()
+    _refresh_ui()
+
+func _nearest_enemy(index: int) -> int:
+    if index<0 or index>=_units.size():
+        return -1
+    var side:int=_units[index]["side"]
+    var best:=-1
+    var best_distance:=999
+    for i in range(_units.size()):
+        if _units[i]["side"]==side:
+            continue
+        var d:=_distance(_units[index]["pos"],_units[i]["pos"])
+        if d<best_distance:
+            best_distance=d
+            best=i
+    return best
+
+func _find_unit_by_uid(unit_copy: Dictionary) -> int:
+    for i in range(_units.size()):
+        if _units[i].get("kind","")==unit_copy.get("kind","") and _units[i].get("side",-1)==unit_copy.get("side",-2) and _units[i].get("pos",Vector2i(-99,-99))==unit_copy.get("pos",Vector2i(-98,-98)):
             return i
     return -1
 
-func _customer_has_order(c: Dictionary) -> bool:
-    return not bool(c["rejecting"]) and str(c["state"]) in ["waiting","angry","banging"]
+func _apply_income_and_healing(side: int) -> void:
+    var income:=0
+    for building in _buildings:
+        if int(building["owner"])==side:
+            income+=100 if building["kind"]=="castle" else 50
+            for i in range(_units.size()):
+                if _units[i]["side"]==side and _units[i]["pos"]==building["pos"]:
+                    _units[i]["hp"]=mini(int(_units[i]["max_hp"]),int(_units[i]["hp"])+2)
+    if side==PLAYER:
+        _gold+=income
+        _round_income=income
 
-func _select_order(customer_id: int) -> void:
-    var index:int=_find_customer_index(customer_id)
-    if index<0 or not _customer_has_order(_customers[index]):
-        return
-    _selected_customer_id=customer_id
-    _reset_recipe()
-    _message="%s • %s siparişi"%[_customers[index]["name"],DRINKS[int(_customers[index]["drink"])]["name"]]
-    _message_timer=2.0
-    _refresh_hud()
+func _check_victory() -> void:
+    var player_king:=false
+    var enemy_king:=false
+    for u in _units:
+        if u["kind"]=="king" and u["side"]==PLAYER:
+            player_king=true
+        if u["kind"]=="king" and u["side"]==ENEMY:
+            enemy_king=true
+    if not enemy_king:
+        _finish_game(PLAYER)
+    elif not player_king:
+        _finish_game(ENEMY)
 
-func _current_customer() -> Dictionary:
-    var index:int=_find_customer_index(_selected_customer_id)
-    if index<0:
-        return {}
-    if not _customer_has_order(_customers[index]):
-        return {}
-    return _customers[index]
+func _finish_game(winner: int) -> void:
+    _game_over=true
+    _message="ZAFER! Thorin Krallığı kurtarıldı." if winner==PLAYER else "YENİLGİ! Kralın düştü."
+    _message_time=999.0
+    _end_button.text="YENİDEN BAŞLAT"
+    _end_button.pressed.disconnect(_on_end_turn)
+    _end_button.pressed.connect(_restart_game)
+    _recruit_button.disabled=true
+    _undo_button.disabled=true
+    _refresh_ui()
 
-func _on_ingredient_pressed(ingredient_id: int) -> void:
-    if _bar_closed:
-        return
-    var c:Dictionary=_current_customer()
-    if c.is_empty():
-        _show_message("Önce üstteki sipariş kartından müşteri seç.")
-        return
-    if _mixed:
-        _show_message("İçecek karıştırıldı. Önce servis et.")
-        return
-    var recipe:Array=DRINKS[int(c["drink"])]["recipe"]
-    if _recipe_step>=recipe.size():
-        _show_message("Malzemeler tamam. Şimdi KARIŞTIR!")
-        return
-    if _stock[ingredient_id]<=0:
-        _show_message("%s stoğu bitti. Yanındaki + ile 10 adet al."%INGREDIENTS[ingredient_id]["name"])
-        return
-    var expected:int=int(recipe[_recipe_step])
-    if ingredient_id!=expected:
-        _quality=maxi(0,_quality-22)
-        _show_message("Yanlış sıra! Şimdi %s eklemelisin. Kalite -22."%INGREDIENTS[expected]["name"])
-        _refresh_hud()
-        return
-    _stock[ingredient_id]-=1
-    _recipe_step+=1
-    _show_message("%s doğru sırada eklendi."%INGREDIENTS[ingredient_id]["name"])
-    _refresh_hud()
+func _restart_game() -> void:
+    get_tree().reload_current_scene()
 
-func _purchase_ingredient(ingredient_id: int) -> void:
-    var price:int=int(INGREDIENTS[ingredient_id]["buy"])
-    if _cash<price:
-        _show_message("Yetersiz bakiye. 10 adet paket $%d."%price)
+func _refresh_ui() -> void:
+    if not is_instance_valid(_gold_label):
         return
-    _cash-=price
-    _stock[ingredient_id]+=10
-    _show_message("%s stoğuna 10 adet eklendi. -$%d."%[INGREDIENTS[ingredient_id]["name"],price])
-    _refresh_hud()
-
-func _mix_drink() -> void:
-    if _bar_closed:
-        return
-    var c:Dictionary=_current_customer()
-    if c.is_empty():
-        _show_message("Karıştırmadan önce bir sipariş seç.")
-        return
-    var recipe:Array=DRINKS[int(c["drink"])]["recipe"]
-    if _recipe_step<recipe.size():
-        var needed:int=int(recipe[_recipe_step])
-        _quality=maxi(0,_quality-15)
-        _show_message("Tarif bitmedi. Önce %s ekle. Kalite -15."%INGREDIENTS[needed]["name"])
-        _refresh_hud()
-        return
-    _mixed=true
-    _show_message("İçecek karıştırıldı. Kalite %d/100."%_quality)
-    _refresh_hud()
-
-func _serve_drink() -> void:
-    if _bar_closed:
-        return
-    var c:Dictionary=_current_customer()
-    if c.is_empty():
-        _show_message("Servis için bekleyen bir müşteri seç.")
-        return
-    if not _mixed:
-        _show_message("Önce tarif sırasını tamamla ve karıştır.")
-        return
-    if _quality<60:
-        _combo=0
-        var rejected_index:int=_find_customer_index(_selected_customer_id)
-        if rejected_index>=0:
-            _customers[rejected_index]["rejecting"]=true
-            _customers[rejected_index]["state"]="angry"
-            _customers[rejected_index]["anger_timer"]=0.0
-        _change_rating(-0.15)
-        _reset_recipe()
-        _show_message("%s içeceği beğenmedi. Para ödemiyor!"%c["name"])
-        _selected_customer_id=-1
-        _refresh_hud()
-        return
-
-    var drink:Dictionary=DRINKS[int(c["drink"])]
-    var payment:int=maxi(1,roundi(float(drink["price"])*float(_quality)/100.0))
-    if str(c["state"])=="angry" or str(c["state"])=="banging":
-        payment=maxi(1,payment-4)
-    _cash+=payment
-    _served+=1
-    _combo+=1
-    if _quality>=95 and float(c["patience"])>0.35:
-        _change_rating(0.025)
-    elif _quality>=80:
-        _change_rating(0.012)
+    _gold_label.text="ALTIN  %d G"%_gold
+    _turn_label.text="TUR %d   •   %s   •   GELİR +%d G"%[_turn,"SENİN SIRAN" if _active_side==PLAYER else "DÜŞMAN SIRASI",_round_income]
+    _message_label.text=_message
+    _end_button.disabled=_active_side!=PLAYER and not _game_over
+    _recruit_button.disabled=_active_side!=PLAYER or _game_over
+    _undo_button.disabled=_undo_snapshot.is_empty() or _game_over
+    if _selected>=0 and _selected<_units.size():
+        var u:Dictionary=_units[_selected]
+        var info:Dictionary=UNIT[u["kind"]]
+        _detail_label.text="%s  •  CAN %d/%d  •  %s\n%s  •  HAREKET %s  •  SALDIRI %s  •  RÜTBE %d"%[
+            info["name"],u["hp"],u["max_hp"],"MAVİ MUHAFIZ" if u["side"]==PLAYER else "DÜŞMAN",
+            info["role"],"YAPILDI" if u["moved"] else "HAZIR","YAPILDI" if u["acted"] else "HAZIR",u["rank"]]
     else:
-        _change_rating(-0.025)
-    var index:int=_find_customer_index(_selected_customer_id)
-    if index>=0:
-        _customers[index]["state"]="drinking"
-        _customers[index]["drink_timer"]=4.2
-        var cup:Node3D=_make_drink_model(int(c["drink"]))
-        var model:Dictionary=_customers[index]["model"]
-        var root:Node3D=model["root"]
-        root.add_child(cup)
-        cup.position=Vector3(0.49,1.42,0.40)
-        cup.scale=Vector3(0.78,0.78,0.78)
-        _customers[index]["cup"]=cup
-    if _served%5==0:
-        _level+=1
-    _show_message("%s içeceğini beğendi! +$%d • Kalite %d%%."%[c["name"],payment,_quality])
-    _selected_customer_id=-1
-    _reset_recipe()
-    _refresh_hud()
+        _detail_label.text="Birlik seçilmedi. Mavi birliklerinden birine dokun."
+    if _game_over:
+        _message_label.text=_message
 
-func _change_rating(delta: float) -> void:
-    if _bar_closed:
-        return
-    _rating=clampf(_rating+delta,0.0,5.0)
-    if _rating<2.0:
-        _bar_closed=true
-        for i in range(_customers.size()):
-            var c:Dictionary=_customers[i]
-            c["state"]="leaving"
-            c["rejecting"]=false
-            var table_x:float=TABLE_X[int(c["table"])]
-            var side:float=-1.0 if table_x<0.0 else 1.0
-            c["exit_route"]=[Vector3(table_x+side*1.05,0,TABLE_Z-1.02),Vector3(side*7.5,0,2.6)]
-            c["route_step"]=0
-            _customers[i]=c
-        _show_message("Bar puanı 2 yıldızın altına düştü. KAFE KAPANDI.")
-        if _closed_panel!=null:
-            _closed_panel.visible=true
+func _set_message(value: String) -> void:
+    _message=value
+    _message_time=4.0
+    if is_instance_valid(_message_label):
+        _message_label.text=value
 
-func _reset_recipe() -> void:
-    _recipe_step=0
-    _quality=100
-    _mixed=false
+func _unit_at(pos: Vector2i) -> int:
+    for i in range(_units.size()):
+        if _units[i]["pos"]==pos:
+            return i
+    return -1
 
-func _show_message(text: String) -> void:
-    _message=text
-    _message_timer=2.5
-    if _status_label!=null:
-        _status_label.text=text
+func _inside(pos: Vector2i) -> bool:
+    return pos.x>=0 and pos.y>=0 and pos.x<MAP_W and pos.y<MAP_H
 
-# MOBILE HUD
+func _distance(a: Vector2i,b: Vector2i) -> int:
+    return absi(a.x-b.x)+absi(a.y-b.y)
 
-func _build_hud() -> void:
-    var layer:=CanvasLayer.new()
-    layer.layer=10
-    add_child(layer)
-    _ui_root=Control.new()
-    _ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    layer.add_child(_ui_root)
+func _count_side(side: int) -> int:
+    var count:=0
+    for unit in _units:
+        if unit["side"]==side:
+            count+=1
+    return count
 
-    var header:=_panel(_ui_root,Vector2(18,18),Vector2(684,76),Color("#FFF8E7"))
-    var header_row:=HBoxContainer.new()
-    header_row.add_theme_constant_override("separation",14)
-    header_row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    header.add_child(header_row)
-    var title:=Label.new()
-    title.text="SUNNY SIP BAR"
-    title.add_theme_font_size_override("font_size",24)
-    title.add_theme_color_override("font_color",Color("#536C4F"))
-    title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    header_row.add_child(title)
-    _header_level=Label.new()
-    _header_level.text="LVL 1"
-    _header_level.add_theme_font_size_override("font_size",16)
-    _header_level.add_theme_color_override("font_color",Color("#648A6A"))
-    header_row.add_child(_header_level)
-    _header_rating=Label.new()
-    _header_rating.text="★ 5.00"
-    _header_rating.add_theme_font_size_override("font_size",19)
-    _header_rating.add_theme_color_override("font_color",Color("#A97935"))
-    header_row.add_child(_header_rating)
-    _header_cash=Label.new()
-    _header_cash.text="$4,000"
-    _header_cash.add_theme_font_size_override("font_size",22)
-    _header_cash.add_theme_color_override("font_color",Color("#9B663A"))
-    header_row.add_child(_header_cash)
-
-    var order_panel:=_panel(_ui_root,Vector2(18,105),Vector2(684,119),Color("#FFF9E8"))
-    var order_v:=VBoxContainer.new()
-    order_v.add_theme_constant_override("separation",5)
-    order_panel.add_child(order_v)
-    var order_title:=Label.new()
-    order_title.text="MÜŞTERİ TALEPLERİ  •  SİPARİŞİ SEÇ"
-    order_title.add_theme_font_size_override("font_size",15)
-    order_title.add_theme_color_override("font_color",Color("#697651"))
-    order_v.add_child(order_title)
-    _orders_box=HBoxContainer.new()
-    _orders_box.add_theme_constant_override("separation",6)
-    order_v.add_child(_orders_box)
-
-    var recipe_panel:=_panel(_ui_root,Vector2(18,1088),Vector2(684,84),Color("#FFF8E6"))
-    var recipe_v:=VBoxContainer.new()
-    recipe_v.add_theme_constant_override("separation",4)
-    recipe_panel.add_child(recipe_v)
-    _recipe_label=Label.new()
-    _recipe_label.text="TARİF: Bir sipariş seç."
-    _recipe_label.add_theme_font_size_override("font_size",14)
-    _recipe_label.add_theme_color_override("font_color",Color("#5A6D50"))
-    recipe_v.add_child(_recipe_label)
-    _quality_bar=ProgressBar.new()
-    _quality_bar.min_value=0
-    _quality_bar.max_value=100
-    _quality_bar.value=100
-    _quality_bar.show_percentage=true
-    _quality_bar.custom_minimum_size=Vector2(0,18)
-    recipe_v.add_child(_quality_bar)
-
-    var inventory_panel:=_panel(_ui_root,Vector2(18,1180),Vector2(684,400),Color("#FFF8E8"))
-    var inventory_v:=VBoxContainer.new()
-    inventory_v.add_theme_constant_override("separation",5)
-    inventory_panel.add_child(inventory_v)
-    var shelf_title:=Label.new()
-    shelf_title.text="MALZEME RAFI  •  ÜRÜNÜ SEÇ, + İLE 10 ADET STOK AL"
-    shelf_title.add_theme_font_size_override("font_size",13)
-    shelf_title.add_theme_color_override("font_color",Color("#687650"))
-    inventory_v.add_child(shelf_title)
-    _stock_grid=GridContainer.new()
-    _stock_grid.columns=4
-    _stock_grid.add_theme_constant_override("h_separation",3)
-    _stock_grid.add_theme_constant_override("v_separation",3)
-    inventory_v.add_child(_stock_grid)
-    for i in range(INGREDIENTS.size()):
-        var cell:=HBoxContainer.new()
-        cell.add_theme_constant_override("separation",2)
-        var product_button:=Button.new()
-        product_button.text=INGREDIENTS[i]["name"].to_upper()+"  x40"
-        product_button.custom_minimum_size=Vector2(120,42)
-        product_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        product_button.add_theme_font_size_override("font_size",11)
-        product_button.add_theme_stylebox_override("normal",_button_style(Color("#F1E9D7"),Color("#655E4A")))
-        product_button.pressed.connect(_on_ingredient_pressed.bind(i))
-        cell.add_child(product_button)
-        var buy_button:=Button.new()
-        buy_button.text="+"
-        buy_button.custom_minimum_size=Vector2(30,42)
-        buy_button.add_theme_font_size_override("font_size",18)
-        buy_button.add_theme_stylebox_override("normal",_button_style(Color("#F7D88D"),Color("#805B2B")))
-        buy_button.pressed.connect(_purchase_ingredient.bind(i))
-        cell.add_child(buy_button)
-        _stock_grid.add_child(cell)
-
-    var actions:=HBoxContainer.new()
-    actions.add_theme_constant_override("separation",8)
-    inventory_v.add_child(actions)
-    _mix_button=_make_action_button("KARIŞTIR",Color("#79B18D"))
-    _mix_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    _mix_button.pressed.connect(_mix_drink)
-    actions.add_child(_mix_button)
-    _serve_button=_make_action_button("MÜŞTERİYE VER",Color("#E98E78"))
-    _serve_button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    _serve_button.pressed.connect(_serve_drink)
-    actions.add_child(_serve_button)
-
-    _status_label=Label.new()
-    _status_label.position=Vector2(35,1038)
-    _status_label.size=Vector2(650,42)
-    _status_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    _status_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-    _status_label.add_theme_font_size_override("font_size",14)
-    _status_label.add_theme_color_override("font_color",Color("#FFF9E9"))
-    _status_label.add_theme_color_override("font_shadow_color",Color("#5D574A"))
-    _status_label.add_theme_constant_override("shadow_offset_x",1)
-    _status_label.add_theme_constant_override("shadow_offset_y",2)
-    _ui_root.add_child(_status_label)
-
-    _closed_panel=_panel(_ui_root,Vector2(62,430),Vector2(596,300),Color("#FFF6E5"))
-    _closed_panel.visible=false
-    var closed_v:=VBoxContainer.new()
-    _closed_v_align(closed_v)
-    _closed_panel.add_child(closed_v)
-    var closed_title:=Label.new()
-    closed_title.text="KAFE KAPANDI"
-    closed_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    closed_title.add_theme_font_size_override("font_size",30)
-    closed_title.add_theme_color_override("font_color",Color("#B34B42"))
-    closed_v.add_child(closed_title)
-    var closed_text:=Label.new()
-    closed_text.text="Müşteri memnuniyet puanın 2.00 yıldızın altına düştü."
-    closed_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    closed_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    closed_text.add_theme_font_size_override("font_size",17)
-    closed_text.add_theme_color_override("font_color",Color("#6D624F"))
-    closed_v.add_child(closed_text)
-
-func _closed_v_align(box: VBoxContainer) -> void:
-    box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    box.alignment=BoxContainer.ALIGNMENT_CENTER
-    box.add_theme_constant_override("separation",18)
-
-func _panel(parent: Control, pos: Vector2, dimensions: Vector2, color: Color) -> PanelContainer:
-    var panel:=PanelContainer.new()
-    panel.position=pos
-    panel.size=dimensions
-    var style:=StyleBoxFlat.new()
-    style.bg_color=color
-    style.corner_radius_top_left=20
-    style.corner_radius_top_right=20
-    style.corner_radius_bottom_left=20
-    style.corner_radius_bottom_right=20
-    style.border_width_bottom=2
-    style.border_color=Color("#E8D6B7")
-    style.content_margin_left=12
-    style.content_margin_right=12
-    style.content_margin_top=8
-    style.content_margin_bottom=8
-    panel.add_theme_stylebox_override("panel",style)
-    parent.add_child(panel)
-    return panel
-
-func _button_style(background: Color, foreground: Color) -> StyleBoxFlat:
-    var style:=StyleBoxFlat.new()
-    style.bg_color=background
-    style.corner_radius_top_left=10
-    style.corner_radius_top_right=10
-    style.corner_radius_bottom_left=10
-    style.corner_radius_bottom_right=10
-    style.content_margin_left=5
-    style.content_margin_right=5
-    style.content_margin_top=4
-    style.content_margin_bottom=4
-    style.border_width_bottom=2
-    style.border_color=background.darkened(0.13)
-    return style
-
-func _make_action_button(text: String, background: Color) -> Button:
-    var button:=Button.new()
-    button.text=text
-    button.custom_minimum_size=Vector2(0,45)
-    button.add_theme_font_size_override("font_size",16)
-    button.add_theme_color_override("font_color",Color("#FFFDF2"))
-    button.add_theme_stylebox_override("normal",_button_style(background,Color.WHITE))
-    button.add_theme_stylebox_override("hover",_button_style(background.lightened(0.08),Color.WHITE))
-    button.add_theme_stylebox_override("pressed",_button_style(background.darkened(0.12),Color.WHITE))
-    return button
-
-func _refresh_hud() -> void:
-    if _header_cash==null:
-        return
-    _header_cash.text="$"+_format_money(_cash)
-    _header_rating.text="★ %.2f"%_rating
-    _header_level.text="LVL %d"%_level
-    _refresh_order_cards()
-    _refresh_recipe()
-    if _status_label!=null:
-        _status_label.text=_message if _message_timer>0.0 else "Siparişleri zamanında hazırla; memnuniyetini yüksek tut."
-    if _quality_bar!=null:
-        _quality_bar.value=_quality
-    if _mix_button!=null:
-        _mix_button.disabled=_bar_closed or _current_customer().is_empty() or _mixed
-    if _serve_button!=null:
-        _serve_button.disabled=_bar_closed or _current_customer().is_empty() or not _mixed
-    if _stock_grid!=null:
-        for i in range(mini(INGREDIENTS.size(),_stock_grid.get_child_count())):
-            var cell:HBoxContainer=_stock_grid.get_child(i)
-            var product:Button=cell.get_child(0)
-            product.text=INGREDIENTS[i]["name"].to_upper()+"  x"+str(_stock[i])
-            product.disabled=_stock[i]<=0 or _current_customer().is_empty() or _mixed
-
-func _refresh_order_cards() -> void:
-    if _orders_box==null:
-        return
-    for child in _orders_box.get_children():
-        child.queue_free()
-    var visible:=0
-    for c in _customers:
-        if not _customer_has_order(c):
-            continue
-        var drink:Dictionary=DRINKS[int(c["drink"])]
-        var button:=Button.new()
-        button.custom_minimum_size=Vector2(158,70)
-        button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        var mood:String="SİPARİŞ BEKLİYOR"
-        if c["state"]=="angry":
-            mood="SABIRSIZ"
-        elif c["state"]=="banging":
-            mood="MASAYA VURUYOR!"
-        button.text="%s  •  $%d\n%s\n%s" % [c["name"],drink["price"],drink["short"],mood]
-        button.add_theme_font_size_override("font_size",11)
-        var background:Color=Color("#F4EBD7")
-        if int(c["id"])==_selected_customer_id:
-            background=Color("#F8DFA7")
-        if c["state"]=="banging":
-            background=Color("#F7D6C9")
-        button.add_theme_stylebox_override("normal",_button_style(background,Color("#6B5F49")))
-        button.pressed.connect(_select_order.bind(int(c["id"])))
-        _orders_box.add_child(button)
-        visible+=1
-        if visible>=4:
-            break
-    if visible==0:
-        var waiting:=Label.new()
-        waiting.text="Yeni misafirler birazdan masalara gelecek."
-        waiting.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-        waiting.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-        waiting.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        waiting.add_theme_font_size_override("font_size",13)
-        waiting.add_theme_color_override("font_color",Color("#887D64"))
-        _orders_box.add_child(waiting)
-
-func _refresh_recipe() -> void:
-    if _recipe_label==null:
-        return
-    var c:Dictionary=_current_customer()
-    if c.is_empty():
-        _recipe_label.text="TARİF: Sipariş kartından bir müşteri seç."
-        return
-    var drink:Dictionary=DRINKS[int(c["drink"])]
-    var recipe:Array=drink["recipe"]
-    var steps:PackedStringArray=[]
-    for i in range(recipe.size()):
-        var step_text:String=INGREDIENTS[int(recipe[i])]["name"]
-        if i<_recipe_step:
-            step_text="✓ "+step_text
-        elif i==_recipe_step and not _mixed:
-            step_text="▶ "+step_text
-        steps.append(step_text)
-    steps.append("KARIŞTIR")
-    _recipe_label.text="%s  •  $%d  •  %s" % [drink["name"],drink["price"],"  →  ".join(steps)]
-
-func _format_money(value: int) -> String:
-    var raw:=str(value)
-    var out: String=""
-    for i in range(raw.length()):
-        if i>0 and (raw.length()-i)%3==0:
-            out+=","
-        out+=raw[i]
-    return out
-
-# MESH / MATERIAL HELPERS
-
-func _mat(hex: String, roughness: float=0.78, metallic: float=0.0) -> StandardMaterial3D:
-    if _materials.has(hex):
-        return _materials[hex]
-    var material:=StandardMaterial3D.new()
-    material.albedo_color=Color(hex)
-    material.roughness=roughness
-    material.metallic=metallic
-    _materials[hex]=material
-    return material
-
-func _add_mesh(parent: Node3D, node_name: String, mesh: Mesh, material: Material,
-        position: Vector3, scale: Vector3=Vector3.ONE) -> MeshInstance3D:
-    var instance:=MeshInstance3D.new()
-    instance.name=node_name
-    instance.mesh=mesh
-    instance.material_override=material
-    instance.position=position
-    instance.scale=scale
-    instance.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-    parent.add_child(instance)
-    return instance
-
-func _make_box(parent: Node3D, node_name: String, size: Vector3, position: Vector3,
-        material: Material) -> MeshInstance3D:
-    var mesh:=BoxMesh.new()
-    mesh.size=size
-    return _add_mesh(parent,node_name,mesh,material,position)
-
-func _make_sphere(parent: Node3D, node_name: String, position: Vector3, radius: float,
-        material: Material, scale: Vector3=Vector3.ONE) -> MeshInstance3D:
-    var mesh:=SphereMesh.new()
-    mesh.radius=radius
-    mesh.height=radius*2.0
-    mesh.radial_segments=20
-    mesh.rings=12
-    return _add_mesh(parent,node_name,mesh,material,position,scale)
-
-func _make_capsule(parent: Node3D, node_name: String, position: Vector3, radius: float,
-        height: float, material: Material) -> MeshInstance3D:
-    var mesh:=CapsuleMesh.new()
-    mesh.radius=radius
-    mesh.height=height
-    mesh.radial_segments=16
-    mesh.rings=8
-    return _add_mesh(parent,node_name,mesh,material,position)
-
-func _make_cylinder(parent: Node3D, node_name: String, top_radius: float, bottom_radius: float,
-        height: float, position: Vector3, material: Material,
-        rotation: Vector3=Vector3.ZERO) -> MeshInstance3D:
-    var mesh:=CylinderMesh.new()
-    mesh.top_radius=top_radius
-    mesh.bottom_radius=bottom_radius
-    mesh.height=height
-    mesh.radial_segments=20
-    var instance:=_add_mesh(parent,node_name,mesh,material,position)
-    instance.rotation=rotation
-    return instance
-
-func _make_label_in_world(position: Vector3, text: String, color: Color, size: float) -> void:
-    var label:=Label3D.new()
-    label.text=text
-    label.position=position
-    label.font_size=48
-    label.pixel_size=0.01*size
-    label.modulate=color
-    label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-    label.no_depth_test=true
-    add_child(label)
+func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+    var points:=PackedVector2Array()
+    for i in range(24):
+        var angle:=TAU*float(i)/24.0
+        points.append(center+Vector2(cos(angle)*radii.x,sin(angle)*radii.y))
+    draw_colored_polygon(points,color)

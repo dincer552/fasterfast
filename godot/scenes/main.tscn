@@ -1,6 +1,6 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/cafe_game.gd" id="1_cafe"]
+[ext_resource type="Script" path="res://scripts/cafe_game.gd" id="1_game"]
 
-[node name="SunnySip3D" type="Node3D"]
-script = ExtResource("1_cafe")
+[node name="ThorinTactics" type="Node2D"]
+script = ExtResource("1_game")

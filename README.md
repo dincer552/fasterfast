@@ -1,27 +1,26 @@
-# Sunny Sip Bar — 3D
+# Thorin Tactics
 
-Godot 4.7.2 ile hazırlanmış, Android odaklı gerçek 3D sahil kafesi işletme oyunu.
+Android için özgün, sıra tabanlı fantastik taktik oyunu. Oyun tasarımı Ancient Empires Remake'in türünden ve genel mekaniklerinden esinlenir; kaynak kodu, haritalar, sanat varlıkları, hikâye ve arayüz özgün olarak geliştirilir.
 
-## 3D sahne
-- Ortografik perspektifli gerçek 3D sahne; yönlü ışık, gölgeler, malzeme parlaklığı ve derinlik.
-- Hacimli karakterler: gövde, yüz, saç, göz, kollar ve bacaklar ayrı 3D mesh parçalarıdır.
-- Dört ayrı masa, sandalyeler, ahşap zemin, bar tezgâhı, kahve makinesi, renkli tente, palmiye ağaçları, sahil ve deniz.
-- Müşteriler sahne kenarından yürüyerek gelir, masaya yanaşır, oturur, bekler; kızınca yüzleri değişir ve masaya iki eliyle vurur.
-- Servis edilen içeceği ellerine alıp içer, sonra ayağa kalkıp yürüyerek sahneden çıkar. Boşalan masaya yeni müşteri gelir.
-- Beş farklı hacimli bardak biçimi, içecek rengi, pipet ve meyve süslemesi.
+## İlk oynanabilir sürüm
+- 10×10 kare tabanlı savaş haritası; ova, orman, tepe, dağ, su ve yol.
+- Mavi Muhafızlar ile düşman krallık arasında sıra tabanlı savaş.
+- Kral, asker, okçu, kertenkele, büyücü, ışık ruhu, örümcek, golem, mancınık ve wyvern birim tanımları.
+- Dokunmatik birim seçimi, hareket alanı, menzilli/yakın saldırı, karşı saldırı ve can puanları.
+- Kale/çiftlik ele geçirme, tur başına altın geliri, kral kalede iken asker üretimi.
+- Düşman turunda temel yapay zekâ hareketi ve saldırısı.
+- Birim deneyimi/rütbe ilerlemesi, otomatik tur yenilemesi, hamle geri alma.
+- Zafer koşulu: düşman kralını yenmek. Kendi kralının kaybı mağlubiyettir.
 
-## İşletme
-- 12 içecek, her biri için özgün fiyat, renk ve 3–6 adımlı sıralı reçete.
-- 20 malzeme; başlangıç stoğu her üründen 40 adet.
-- Başlangıç sermayesi $4.000; malzeme kullanıldıkça stok azalır, raftan 10 adetlik paket satın alınır.
-- İşletme puanı 5.00 yıldızla başlar; memnuniyetle küsuratlı artar veya düşer. Puan 2.00 altına inince işletme kapanır.
-- Doğru sırada hazırlama kaliteyi belirler; %60 altındaki içecek reddedilir ve ödeme alınamaz.
+## Geliştirme yol haritası
+1. Grid savaş prototipi ve dokunmatik kontroller.
+2. Dokuz birim türünün özel yetenekleri, denge ve gelişmiş düşman AI.
+3. Kampanya, görev brifingleri, hikâye ve farklı görev hedefleri.
+4. Harita editörü, kayıt/yükleme ve çok oyunculu sıcak koltuk modu.
+5. Animasyonlu piksel sanat, savaş sahneleri, ses ve beş arazi teması.
 
-## Android kimliği ve yayın
-- Android application ID: com.dincer552.testpak2
-- Merkezi imza anahtarı: testpak2 (değiştirilmez)
-- My App Store dosyası: testpak2.apk
-- Godot Android export unsigned APK üretir; GitHub Actions mevcut merkezi imzalayıcı ile imzalar ve aynı paket kimliğinde sürüm yayımlar.
-
-## Derleme
-Godot 4.7.2 stable editor ve eşleşen Android export templates gerekir. Komut satırından Android preset adı Android ile dışa aktarılır.
+## Android
+- Application ID: `com.dincer552.testpak2` (mevcut kurulumları güncelleyebilmek için korunur)
+- Merkezi imza anahtarı: `testpak2` (değiştirilmez)
+- APK adı: `testpak2.apk`
+- Godot 4.7.2, Android arm64-v8a
