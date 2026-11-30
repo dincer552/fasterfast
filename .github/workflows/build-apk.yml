@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: sunny-sip-bar-${{ github.workflow }}-${{ github.ref }}
+  group: ancient-empires-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -170,12 +170,12 @@ jobs:
           sha256sum release/testpak2.apk > release/testpak2.apk.sha256
           cat release/testpak2.apk.sha256
 
-      - name: Publish signed Sunny Sip Bar APK
+      - name: Publish signed Ancient Empires APK
         if: steps.oidc.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.APP_VERSION_NAME }}
-          name: Sunny Sip Bar ${{ env.APP_VERSION_NAME }} — 3D
+          name: Ancient Empires ${{ env.APP_VERSION_NAME }}
           target_commitish: main
           make_latest: true
           generate_release_notes: true
@@ -188,7 +188,7 @@ jobs:
         if: steps.oidc.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: sunny-sip-bar-3d-signed-${{ env.APP_VERSION_NAME }}
+          name: ancient-empires-signed-${{ env.APP_VERSION_NAME }}
           path: |
             release/testpak2.apk
             release/testpak2.apk.sha256
