@@ -280,7 +280,7 @@ func _draw_unit(u: Dictionary, selected: bool) -> void:
     var center := MAP_ORIGIN+Vector2(p.x*TILE+TILE*0.5,p.y*TILE+TILE*0.5)
     var team_color := Color("#4C8FD0") if u["side"]==PLAYER else Color("#C75D57")
     var info: Dictionary = UNIT[u["kind"]]
-    _draw_ellipse(center+Vector2(0,20),Vector2(19,7),Color("#1D2B2B",0.35))
+    draw_circle(center+Vector2(0,20),7,Color("#1D2B2B",0.35))
     if selected:
         draw_arc(center,25,0,TAU,32,Color("#FFE36C"),3.5)
     draw_circle(center+Vector2(0,-3),18,Color("#263447"))
@@ -509,7 +509,7 @@ func _on_recruit() -> void:
         return
     var spawn_pos:=Vector2i(-1,-1)
     for direction in [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP,Vector2i(1,1),Vector2i(-1,1)]:
-        var candidate:=king_pos+direction
+        var candidate:Vector2i=king_pos+direction
         if _inside(candidate) and _unit_at(candidate)<0 and _terrain[candidate.y][candidate.x] not in ["water","mountain"]:
             spawn_pos=candidate
             break
@@ -765,9 +765,3 @@ func _count_side(side: int) -> int:
             count+=1
     return count
 
-func _draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
-    var points:=PackedVector2Array()
-    for i in range(24):
-        var angle:=TAU*float(i)/24.0
-        points.append(center+Vector2(cos(angle)*radii.x,sin(angle)*radii.y))
-    draw_colored_polygon(points,color)
