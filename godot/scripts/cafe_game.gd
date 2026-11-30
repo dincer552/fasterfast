@@ -107,8 +107,9 @@ func _build_buildings() -> void:
 
 func _add_unit(kind: String, side: int, pos: Vector2i) -> void:
     var data: Dictionary = UNIT[kind]
-    _units.append({"kind":kind,"side":side,"pos":pos,"hp":int(data["hp"]),"max_hp":int(data["hp"]),
+    _units.append({"uid":_next_unit_uid,"kind":kind,"side":side,"pos":pos,"hp":int(data["hp"]),"max_hp":int(data["hp"]),
         "moved":false,"acted":false,"xp":0,"rank":0,"poison":0})
+    _next_unit_uid += 1
 
 func _build_starting_armies() -> void:
     _units.clear()
@@ -279,7 +280,7 @@ func _draw_unit(u: Dictionary, selected: bool) -> void:
     var center := MAP_ORIGIN+Vector2(p.x*TILE+TILE*0.5,p.y*TILE+TILE*0.5)
     var team_color := Color("#4C8FD0") if u["side"]==PLAYER else Color("#C75D57")
     var info: Dictionary = UNIT[u["kind"]]
-    draw_ellipse(center+Vector2(0,20),Vector2(19,7),Color("#1D2B2B",0.35))
+    _draw_ellipse(center+Vector2(0,20),Vector2(19,7),Color("#1D2B2B",0.35))
     if selected:
         draw_arc(center,25,0,TAU,32,Color("#FFE36C"),3.5)
     draw_circle(center+Vector2(0,-3),18,Color("#263447"))
@@ -375,7 +376,7 @@ func _calculate_reachable(index: int) -> void:
     if index<0 or index>=_units.size():
         return
     var unit: Dictionary = _units[index]
-    if unit["moved"] or unit["side"] != PLAYER:
+    if unit["moved"] or unit["acted"] or unit["side"] != PLAYER:
         return
     var max_move:int=UNIT[unit["kind"]]["move"]
     var start:Vector2i=unit["pos"]
@@ -410,7 +411,7 @@ func _can_attack(attacker_index: int, defender_index: int) -> bool:
     if attacker["side"]!=PLAYER or attacker["acted"]:
         return false
     var distance:int=_distance(attacker["pos"],defender["pos"])
-    return distance>=int(UNIT[attacker["kind"]]["range"]) and distance<=int(UNIT[attacker["kind"]]["range"]) if int(UNIT[attacker["kind"]]["range"])>1 else distance==1
+    return distance>=1 and distance<=int(UNIT[attacker["kind"]]["range"]) if int(UNIT[attacker["kind"]]["range"])>1 else distance==1
 
 func _attack(attacker_index: int, defender_index: int) -> void:
     if attacker_index>=_units.size() or defender_index>=_units.size():
@@ -441,8 +442,6 @@ func _attack(attacker_index: int, defender_index: int) -> void:
         if dead_kind=="king":
             _finish_game(PLAYER if dead_side==ENEMY else ENEMY)
             return
-        if dead_side==ENEMY and attacker["kind"]=="wizard":
-            _add_unit("skeleton",PLAYER,Vector2i(-1,-1)) if false else null
     else:
         # Counterattack only when the defender can strike back at this distance.
         var counter_range:int=UNIT[defender["kind"]]["range"]
@@ -482,6 +481,8 @@ func _rank_up(index: int) -> void:
 
 func _capture_building(unit_index: int) -> void:
     var unit:Dictionary=_units[unit_index]
+    if unit["kind"] != "king":
+        return
     for i in range(_buildings.size()):
         if _buildings[i]["pos"]==unit["pos"] and int(_buildings[i]["owner"])!=int(unit["side"]):
             _buildings[i]["owner"]=unit["side"]
@@ -581,14 +582,14 @@ func _on_end_turn() -> void:
         queue_redraw()
 
 func _enemy_turn() -> void:
-    var enemy_indices:Array[int]=[]
-    for i in range(_units.size()):
-        if _units[i]["side"]==ENEMY:
-            enemy_indices.append(i)
-    for original_index in enemy_indices:
-        if original_index>=_units.size() or _game_over:
+    var enemy_ids:Array[int]=[]
+    for unit in _units:
+        if unit["side"]==ENEMY:
+            enemy_ids.append(int(unit["uid"]))
+    for unit_id in enemy_ids:
+        if _game_over:
             continue
-        var idx:=_find_unit_by_uid(_units[original_index])
+        var idx:=_find_unit_by_uid({"uid":unit_id})
         if idx<0:
             continue
         var enemy:Dictionary=_units[idx]
@@ -676,7 +677,7 @@ func _nearest_enemy(index: int) -> int:
 
 func _find_unit_by_uid(unit_copy: Dictionary) -> int:
     for i in range(_units.size()):
-        if _units[i].get("kind","")==unit_copy.get("kind","") and _units[i].get("side",-1)==unit_copy.get("side",-2) and _units[i].get("pos",Vector2i(-99,-99))==unit_copy.get("pos",Vector2i(-98,-98)):
+        if int(_units[i].get("uid",-1)) == int(unit_copy.get("uid",-2)):
             return i
     return -1
 
