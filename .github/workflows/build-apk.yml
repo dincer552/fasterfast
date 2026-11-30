@@ -1,4 +1,4 @@
-name: Build, sign and publish Sunny Sip Bar 3D
+name: Build, sign and publish Ancient Empires 3D
 
 on:
   push:
@@ -109,7 +109,7 @@ jobs:
           cat "$RUNTIME_LOG"
           test "$RUNTIME_STATUS" -eq 0
           grep -q 'ANCIENT_EMPIRES_SCENE_READY=true' "$RUNTIME_LOG"
-          grep -q 'GRID_TILES=100' "$RUNTIME_LOG"
+          grep -q 'GRID_TILES=90' "$RUNTIME_LOG"
           grep -q 'PLAYER_UNITS=4' "$RUNTIME_LOG"
 
           GODOT_EXPORT_DIR="$RUNNER_TEMP/godot-export"
