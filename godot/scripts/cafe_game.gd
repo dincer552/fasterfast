@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
     _message_time = maxf(0.0, _message_time - delta)
     if _message_time <= 0.0 and not _game_over:
         _message_label.text = "Birliğini seç, mavi alanlarda ilerle, kırmızı alanlarda saldır."
-    _board.queue_redraw()
+    queue_redraw()
 
 func _build_map() -> void:
     _terrain.clear()
