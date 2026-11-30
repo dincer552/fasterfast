@@ -52,7 +52,7 @@ func _ui():
     var mission=_label(info,"KAMPANYA 01 • SINIR KALESİ",17,Color("#493B2B")); mission.position=Vector2(12,5); mission.size=Vector2(660,28)
     note_ui=_label(info,note,13,Color("#554A3B")); note_ui.position=Vector2(12,37); note_ui.size=Vector2(660,55); note_ui.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     var panel=_panel(root,Vector2(14,226),Vector2(692,790),Color("#D7C69F"))
-    var grid=GridContainer.new(); grid.columns=W; grid.add_theme_constant_override("h_separation",3); grid.add_theme_constant_override("v_separation",3); grid.position=Vector2(8,8); panel.add_child(grid)
+    var grid=GridContainer.new(); grid.columns=W; grid.add_theme_constant_override("h_separation",3); grid.add_theme_constant_override("v_separation",3); grid.position=Vector2(8,8); grid.size=Vector2(676,774); panel.add_child(grid)
     for y in range(H):
         for x in range(W):
             var b=Button.new(); b.custom_minimum_size=Vector2(72,74); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.size_flags_vertical=Control.SIZE_EXPAND_FILL
@@ -69,7 +69,7 @@ func _ui():
     var footer=_label(root,"AMAÇ: Kızıl kralı yen • Kaleleri ve çiftlikleri ele geçir • Altın kazan",12,Color("#DCE6E8")); footer.position=Vector2(18,1370); footer.size=Vector2(684,42); footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
 func _panel(parent,pos,size,color):
-    var p=PanelContainer.new(); p.position=pos; p.size=size
+    var p=Panel.new(); p.position=pos; p.size=size
     var s=StyleBoxFlat.new(); s.bg_color=color; s.corner_radius_top_left=14; s.corner_radius_top_right=14; s.corner_radius_bottom_left=14; s.corner_radius_bottom_right=14
     s.content_margin_left=5; s.content_margin_right=5; s.content_margin_top=5; s.content_margin_bottom=5; p.add_theme_stylebox_override("panel",s); parent.add_child(p); return p
 func _label(parent,text,size,color):
